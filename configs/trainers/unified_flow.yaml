@@ -44,11 +44,13 @@ FLOW:
   BATCH_SIZE: 64
   LR: 0.0002
   WEIGHT_DECAY: 0.0001
-  BLOCKS: 24
+  BLOCKS: 8  # effective depth per velocity evaluation
+  DIRECTION: "visual_to_text"
+  SHARED_RESBLOCK: False
   HIDDEN: 0  # 0 uses CLIP feature dimension
   TARGET: "sample"
   STEPS: 8
-  OUTPUT_DIR: "output/unified_flow_fm_only"
+  OUTPUT_DIR: "output/v2t_independent8"
   ALPHA: 0.15
   BETA_BASE: 0.1
   BETA_INC: 0.5  # validation search: 0.3 to 0.6

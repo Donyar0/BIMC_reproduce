@@ -36,14 +36,17 @@ def text_cache(cache):
 
 
 def fit(cache, *, epochs=100, batch_size=64, lr=2e-4, weight_decay=1e-4,
-        blocks=24, hidden=None, target='prototype', seed=0, device='cpu'):
-    """Fit the text-to-visual velocity field with FM loss and no auxiliary losses."""
+        blocks=24, hidden=None, target='prototype', seed=0, device='cpu',
+        direction='text_to_visual', shared_resblock=False):
+    """Fit the selected cross-modal velocity field with FM loss and no auxiliary losses."""
     if cache.get('stage') != 'base' or cache.get('split') != 'train':
         raise ValueError('Training accepts only stage=base, split=train caches')
     if epochs < 1 or batch_size < 1 or blocks < 1 or lr <= 0 or weight_decay < 0:
         raise ValueError('Invalid training hyperparameters')
     if target not in ('prototype', 'sample'):
         raise ValueError('target must be prototype or sample')
+    if direction not in ('text_to_visual', 'visual_to_text'):
+        raise ValueError('Invalid flow direction')
     torch.manual_seed(seed)
     ids, text = text_cache(cache)
     visual = unit(cache['visual_prototypes']).cpu()
@@ -61,11 +64,16 @@ def fit(cache, *, epochs=100, batch_size=64, lr=2e-4, weight_decay=1e-4,
         row = {c: i for i, c in enumerate(ids)}
         indices = torch.tensor([row[c] for c in labels.tolist()])
         sources, targets = text[indices], images
+    if direction == 'visual_to_text':
+        sources, targets = targets, sources
     loader = DataLoader(TensorDataset(sources, targets), batch_size=batch_size,
                         shuffle=True, generator=torch.Generator().manual_seed(seed))
     arch = dict(in_channels=text.shape[1], model_channels=hidden or text.shape[1],
-                out_channels=text.shape[1], num_res_blocks=blocks)
+                out_channels=text.shape[1], num_res_blocks=blocks,
+                shared_resblock=shared_resblock)
     model = DeepFlowMatchingNet(**arch).to(device).train()
+    print(f'Flow direction={direction} shared={shared_resblock} effective_blocks={blocks} '
+          f'parameters={sum(p.numel() for p in model.parameters())}', flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
     history = []
     for epoch in range(epochs):
@@ -87,10 +95,11 @@ def fit(cache, *, epochs=100, batch_size=64, lr=2e-4, weight_decay=1e-4,
         print(f'epoch={epoch+1} fm_loss={history[-1]:.6f}', flush=True)
     return dict(format_version=2,
                 state_dict={k:v.detach().cpu().clone() for k,v in model.state_dict().items()},
-                architecture=arch, encoder_id=cache['encoder_id'],
+                architecture=arch, encoder_id=cache['encoder_id'], direction=direction,
                 base_class_ids=ids,
                 training=dict(epochs=epochs, batch_size=batch_size, lr=lr,
-                              weight_decay=weight_decay, target=target, seed=seed),
+                              weight_decay=weight_decay, target=target, seed=seed,
+                              direction=direction, shared_resblock=shared_resblock),
                 loss_history=history)
 
 
@@ -109,8 +118,9 @@ def generate(checkpoint, cache, steps=8, device='cpu', existing=None):
         raise ValueError('Feature dimension mismatch')
     x = text.to(device)
     for k in range(steps):
-        t = torch.full((len(x),1), k/steps, device=device)
-        x = x + model(x,t)/steps
+        reverse = checkpoint.get('direction', 'text_to_visual') == 'visual_to_text'
+        t = torch.full((len(x),1), 1-k/steps if reverse else k/steps, device=device)
+        x = x + (-1 if reverse else 1)*model(x,t)/steps
     result = dict(class_ids=ids, prototypes=unit(x).cpu(), encoder_id=cache['encoder_id'])
     if existing is not None:
         old_ids = ids_checked(existing['class_ids'])

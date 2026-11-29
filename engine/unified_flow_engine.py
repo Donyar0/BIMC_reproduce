@@ -59,7 +59,8 @@ class UnifiedFlowRunner(Runner):
                         cache, epochs=flow.EPOCHS, batch_size=flow.BATCH_SIZE,
                         lr=flow.LR, weight_decay=flow.WEIGHT_DECAY,
                         blocks=flow.BLOCKS, hidden=flow.HIDDEN or None,
-                        target=flow.TARGET, seed=cfg.SEED, device=self.device)
+                        target=flow.TARGET, seed=cfg.SEED, device=self.device,
+                        direction=flow.DIRECTION, shared_resblock=flow.SHARED_RESBLOCK)
                 torch.save(checkpoint, output / 'base_flow.pt')
 
             current = dict(class_ids=cache['class_ids'], text=cache['text_prototypes'].float(),
@@ -113,6 +114,9 @@ class UnifiedFlowRunner(Runner):
         for name in ('PREC', 'VISION_CALIBRATION', 'LAMBDA_I', 'TAU', 'TEXT_CALIBRATION', 'LAMBDA_T', 'GAMMA_BASE', 'GAMMA_INC'):
             if getattr(original.TRAINER.BiMC, name) != getattr(cfg.TRAINER.BiMC, name):
                 raise ValueError(f'Saved run BiMC.{name} differs from current configuration')
+        for name in ('DIRECTION', 'SHARED_RESBLOCK', 'BLOCKS'):
+            if getattr(original.FLOW, name, None) != getattr(cfg.FLOW, name, None):
+                raise ValueError(f'FLOW.{name} must match the saved run')
         if original.FLOW.STEPS != cfg.FLOW.STEPS:
             raise ValueError('FLOW.STEPS must match the saved run')
         output = Path(cfg.FLOW.OUTPUT_DIR) / cfg.DATASET.NAME.lower() / (

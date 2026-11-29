@@ -2,9 +2,14 @@
 
 ## Method Overview
 
-本分支基于冻结的 CLIP，使用统一的 Flow Matching（FM）速度场进行图文特征校准。在基类阶段，以类别名 Prompt 和类别描述融合得到的文本原型为起点，以对应类别的真实图像特征为终点，通过速度匹配损失训练 Flow 网络。增量阶段冻结 CLIP 和训练好的 Flow，不再更新 Flow 参数，仅为新增类别构建原型并扩展原型库。
+本分支以每个真实图像特征为起点，以对应类别融合文本原型为终点，仅使用 FM 速度损失训练。CLIP 冻结，增量阶段冻结 Flow。视觉分支反向积分文本原型并融合真实视觉原型；文本分支从 t=0 正向单步校准查询特征（alpha=0.15），保持原双分支融合。
 
-分类阶段采用双分支融合：**视觉分支**将文本原型经正向 Flow 映射为生成视觉原型，与真实图像原型加权融合得到校准后的类别原型，再与测试图像特征计算余弦相似度；**文本分支**利用同一个速度场对测试图像特征进行单步反向校准，再与融合文本原型计算余弦相似度。最后加权融合两个分支的分类分数，得到预测类别。
+两组对照均使用 8 次 ResBlock 执行：独立 8 Block 与单个共享 Block 循环 8 次。内部循环与外部 Euler 步数独立，后者保持原配置。两组分别保存至 output/v2t_independent8 和 output/v2t_shared_loop8。
+
+```bash
+python main.py --data_cfg configs/datasets/cifar100.yaml --train_cfg configs/trainers/unified_flow.yaml
+python main.py --data_cfg configs/datasets/cifar100.yaml --train_cfg configs/trainers/unified_flow_loop8.yaml
+```
 
 ## Installation
 

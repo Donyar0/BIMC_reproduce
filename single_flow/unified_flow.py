@@ -1,4 +1,4 @@
-"""Shared text-to-visual flow and reverse query calibration."""
+"""Shared cross-modal flow and direction-aware query calibration."""
 import torch
 import torch.nn.functional as F
 from .fm import DeepFlowMatchingNet
@@ -14,6 +14,7 @@ def real_means(cache):
 def load_model(checkpoint, device):
     model = DeepFlowMatchingNet(**checkpoint['architecture']).to(device)
     model.load_state_dict(checkpoint['state_dict'])
+    model.flow_direction = checkpoint.get('direction', 'text_to_visual')
     return model
 
 
@@ -34,8 +35,10 @@ def build_bank(checkpoint, memory, *, steps, num_base, beta_base, beta_inc, devi
             raise ValueError('Current classes must not overlap previous bank')
     model = load_model(checkpoint, device).eval()
     x = memory['text'].to(device)
+    reverse = checkpoint.get('direction', 'text_to_visual') == 'visual_to_text'
     for k in range(steps):
-        x = x + model(x, torch.full((len(x), 1), k / steps, device=device)) / steps
+        t = torch.full((len(x), 1), 1-k/steps if reverse else k/steps, device=device)
+        x = x + (-1 if reverse else 1)*model(x, t)/steps
     generated = F.normalize(x, dim=-1)
     beta = torch.full((len(x), 1), beta_inc, device=device)
     beta[:num_base] = beta_base
@@ -58,8 +61,9 @@ def classify_bidirectional(model, image_features, bank, *, alpha, gamma):
     if not 0 <= alpha <= 1 or not 0 <= gamma <= 1:
         raise ValueError('alpha and gamma must be in [0, 1]')
     z = unit(image_features)
-    t = torch.ones((len(z), 1), device=z.device)
-    calibrated = F.normalize(z - alpha * model(z, t), dim=-1)
+    forward = getattr(model, 'flow_direction', 'text_to_visual') == 'visual_to_text'
+    t = torch.full((len(z), 1), 0.0 if forward else 1.0, device=z.device)
+    calibrated = F.normalize(z + (1 if forward else -1)*alpha*model(z, t), dim=-1)
     visual = z @ bank['prototypes'].to(z.device).T
     semantic = calibrated @ bank['text'].to(z.device).T
     scores = gamma * visual + (1-gamma) * semantic

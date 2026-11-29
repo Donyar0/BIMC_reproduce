@@ -116,14 +116,18 @@ class DeepFlowMatchingNet(nn.Module):
         in_channels,
         model_channels,
         out_channels,
-        num_res_blocks
+        num_res_blocks,
+        shared_resblock=False
     ):
         super().__init__()
 
         self.in_channels = in_channels
         self.model_channels = model_channels
         self.out_channels = out_channels
+        if num_res_blocks < 1:
+            raise ValueError('num_res_blocks must be positive')
         self.num_res_blocks = num_res_blocks
+        self.shared_resblock = shared_resblock
 
 
         self.time_embed = TimestepEmbedder(model_channels)
@@ -131,7 +135,7 @@ class DeepFlowMatchingNet(nn.Module):
         self.input_proj = nn.Linear(in_channels, model_channels)
 
         res_blocks = []
-        for i in range(num_res_blocks):
+        for i in range(1 if shared_resblock else num_res_blocks):
             res_blocks.append(ResBlock(
                 model_channels,
             ))
@@ -182,8 +186,8 @@ class DeepFlowMatchingNet(nn.Module):
 
         y = t # if there is another condition like class, add it with t to get y.
 
-        for block in self.res_blocks:
-            x = block(x, y)
+        for k in range(self.num_res_blocks):
+            x = self.res_blocks[0 if self.shared_resblock else k](x, y)
         velocity = self.final_layer(x, y)
 
         return velocity

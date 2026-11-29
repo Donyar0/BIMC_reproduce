@@ -78,6 +78,8 @@ def extend_cfg(cfg):
     cfg.FLOW.LR = 0.0002
     cfg.FLOW.WEIGHT_DECAY = 0.0001
     cfg.FLOW.BLOCKS = 24
+    cfg.FLOW.DIRECTION = 'text_to_visual'
+    cfg.FLOW.SHARED_RESBLOCK = False
     cfg.FLOW.HIDDEN = 0
     cfg.FLOW.TARGET = 'prototype'
     cfg.FLOW.STEPS = 8
