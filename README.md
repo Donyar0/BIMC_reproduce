@@ -1,10 +1,10 @@
-# BiMC
+# Unified Flow Matching for Few-Shot Class-Incremental Learning
 
-This is the official implementation of paper **Enhancing Few-Shot Class-Incremental Learning via Training-Free Bi-Level Modality Calibration (CVPR 2025)**.
+## Method Overview
 
-## Abstract
+本分支基于冻结的 CLIP，使用统一的 Flow Matching（FM）速度场进行图文特征校准。在基类阶段，以类别名 Prompt 和类别描述融合得到的文本原型为起点，以对应类别的真实图像特征为终点，通过速度匹配损失训练 Flow 网络。增量阶段冻结 CLIP 和训练好的 Flow，不再更新 Flow 参数，仅为新增类别构建原型并扩展原型库。
 
-Few-shot Class-Incremental Learning (FSCIL) challenges models to adapt to new classes with limited samples, presenting greater difficulties than traditional class-incremental learning. While existing approaches rely heavily on visual models and require additional training during base or incremental phases, we propose a training-free framework that leverages pre-trained visual-language models like CLIP. At the core of our approach is a novel Bi-level Modality Calibration (BiMC) strategy. Our framework initially performs intra-modal calibration, combining LLM-generated fine-grained category descriptions with visual prototypes from the base session to achieve precise classifier estimation. This is further complemented by inter-modal calibration that fuses pre-trained linguistic knowledge with task-specific visual priors to mitigate modality-specific biases. To enhance prediction robustness, we introduce additional metrics and strategies that maximize the utilization of limited data. Extensive experimental results demonstrate that our approach significantly outperforms existing methods.
+分类阶段采用双分支融合：**视觉分支**将文本原型经正向 Flow 映射为生成视觉原型，与真实图像原型加权融合得到校准后的类别原型，再与测试图像特征计算余弦相似度；**文本分支**利用同一个速度场对测试图像特征进行单步反向校准，再与融合文本原型计算余弦相似度。最后加权融合两个分支的分类分数，得到预测类别。
 
 ## Installation
 
