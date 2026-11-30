@@ -12,7 +12,7 @@ from tqdm import tqdm
 from engine.engine import Runner
 from single_flow.bimc_cache import from_task_statistics
 from single_flow.s1_flow import fit
-from single_flow.unified_flow import build_bank, classify_bidirectional, load_model, real_means
+from single_flow.unified_flow import build_bank, classify_forward, load_model, real_means
 from utils.experiment_logger import log_metrics
 
 
@@ -21,6 +21,8 @@ class UnifiedFlowRunner(Runner):
     def run(self):
         cfg = self.cfg
         flow = cfg.FLOW
+        if flow.DIRECTION != 'visual_to_text':
+            raise ValueError('Only visual_to_text is supported in this runner')
         model = self.model.module if self.is_distributed else self.model
         model.eval().requires_grad_(False)
         run_name = f'seed_{cfg.SEED}_{datetime.now().strftime("%Y%m%d_%H%M%S_%f")}'
@@ -29,7 +31,6 @@ class UnifiedFlowRunner(Runner):
         (output / 'config.yaml').write_text(cfg.dump(), encoding='utf-8')
         encoder_id = str((cfg.MODEL.BACKBONE.NAME, cfg.TRAINER.BiMC.PREC, str(cfg.DATASET)))
         rows, checkpoint, bank = [], None, None
-        num_base = len(self.data_manager.class_index_in_task[0])
         print(f'Method: unified_flow FM-only | Dataset: {cfg.DATASET.NAME} | Seed: {cfg.SEED}')
         print(f'Results directory: {output}')
         print(f'Start inferencing on all tasks: [0, {self.data_manager.num_tasks - 1}]')
@@ -42,7 +43,7 @@ class UnifiedFlowRunner(Runner):
                 task_id, source='train', mode='test', accumulate_past=False)
             stats = model.build_task_statistics(
                 names, loader, class_index=class_ids,
-                calibrate_novel_vision_proto=cfg.TRAINER.BiMC.VISION_CALIBRATION)
+                calibrate_novel_vision_proto=False, compute_covariance=False)
             cache = from_task_statistics(stats, encoder_id, task_id)
             if cfg.TRAINER.BiMC.PROTOTYPE_CACHE_DIR:
                 cache_dir = Path(cfg.TRAINER.BiMC.PROTOTYPE_CACHE_DIR) / cfg.DATASET.NAME.lower() / run_name
@@ -66,10 +67,7 @@ class UnifiedFlowRunner(Runner):
             current = dict(class_ids=cache['class_ids'], text=cache['text_prototypes'].float(),
                            real=real_means(cache), encoder_id=checkpoint['encoder_id'])
             # Freeze the base Flow across sessions and preserve historical banks.
-            bank = build_bank(checkpoint, current, steps=flow.STEPS,
-                              num_base=num_base if task_id == 0 else 0,
-                              beta_base=flow.BETA_BASE, beta_inc=flow.BETA_INC,
-                              device=self.device, previous_bank=bank)
+            bank = build_bank(checkpoint, current, previous_bank=bank)
             torch.save(checkpoint, output / f'flow_session{task_id}.pt')
             torch.save(bank, output / f'bank_session{task_id}.pt')
             del stats, cache, loader
@@ -111,14 +109,12 @@ class UnifiedFlowRunner(Runner):
         for name in ('SEED', 'DATASET', 'MODEL', 'DATALOADER', 'DEVICE'):
             if getattr(original, name) != getattr(cfg, name):
                 raise ValueError(f'Saved run {name} differs from current configuration')
-        for name in ('PREC', 'VISION_CALIBRATION', 'LAMBDA_I', 'TAU', 'TEXT_CALIBRATION', 'LAMBDA_T', 'GAMMA_BASE', 'GAMMA_INC'):
+        for name in ('PREC', 'TEXT_CALIBRATION', 'LAMBDA_T'):
             if getattr(original.TRAINER.BiMC, name) != getattr(cfg.TRAINER.BiMC, name):
                 raise ValueError(f'Saved run BiMC.{name} differs from current configuration')
         for name in ('DIRECTION', 'SHARED_RESBLOCK', 'BLOCKS'):
             if getattr(original.FLOW, name, None) != getattr(cfg.FLOW, name, None):
                 raise ValueError(f'FLOW.{name} must match the saved run')
-        if original.FLOW.STEPS != cfg.FLOW.STEPS:
-            raise ValueError('FLOW.STEPS must match the saved run')
         output = Path(cfg.FLOW.OUTPUT_DIR) / cfg.DATASET.NAME.lower() / (
             'eval_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
         output.mkdir(parents=True, exist_ok=False)
@@ -128,7 +124,6 @@ class UnifiedFlowRunner(Runner):
         model.eval().requires_grad_(False)
         rows = []
         base_state = None
-        num_base = len(self.data_manager.class_index_in_task[0])
         for task_id in range(self.data_manager.num_tasks):
             start = time.time()
             # Only load trusted checkpoints created by this project.
@@ -146,13 +141,8 @@ class UnifiedFlowRunner(Runner):
             expected = [int(c) for group in self.data_manager.class_index_in_task[:task_id+1] for c in group]
             if saved['class_ids'] != expected or saved['encoder_id'] != checkpoint['encoder_id']:
                 raise ValueError('Saved checkpoint and bank are incompatible with dataset')
-            # Stored generated/text/real vectors allow all beta values without training.
-            beta = torch.full((len(expected), 1), cfg.FLOW.BETA_INC)
-            beta[:num_base] = cfg.FLOW.BETA_BASE
-            if not (0 <= cfg.FLOW.BETA_BASE <= 1 and 0 <= cfg.FLOW.BETA_INC <= 1):
-                raise ValueError('Beta values must be between 0 and 1')
-            bank = dict(saved, prototypes=torch.nn.functional.normalize(
-                (1-beta)*saved['real'].float() + beta*saved['generated'].float(), dim=-1))
+            # Old banks remain usable: ignore all reverse-generated vectors.
+            bank = {k: saved[k] for k in ('class_ids', 'encoder_id', 'real', 'text')}
             self._checkpoint = checkpoint
             acc = self.inference_task_flow(task_id, bank, model)
             self.acc_list.append(acc['mean_acc'])
@@ -178,11 +168,11 @@ class UnifiedFlowRunner(Runner):
         loader = self.data_manager.get_dataloader(task_id, source='test', mode='test')
         scores, targets = [], []
         velocity = load_model(checkpoint=self._checkpoint, device=self.device).eval()
-        device_bank = dict(bank, prototypes=bank['prototypes'].to(self.device), text=bank['text'].to(self.device))
+        device_bank = dict(bank, real=bank['real'].to(self.device), text=bank['text'].to(self.device))
         for batch in tqdm(loader):
             images, labels = self.parse_batch(batch)
             features = model.extract_img_feature(images)
-            _, logits = classify_bidirectional(velocity, features, device_bank,
+            _, logits = classify_forward(velocity, features, device_bank,
                                                alpha=self.cfg.FLOW.ALPHA, gamma=self.cfg.FLOW.GAMMA)
             scores.append(logits.cpu())
             targets.append(labels.cpu())
@@ -193,7 +183,7 @@ class UnifiedFlowRunner(Runner):
         return acc
 
     def save_results(self, output, rows):
-        summary = dict(method='unified_flow_fm_only', dataset=self.cfg.DATASET.NAME, seed=self.cfg.SEED,
+        summary = dict(method='unified_flow_forward_only', dataset=self.cfg.DATASET.NAME, seed=self.cfg.SEED,
                        accuracy_unit='percent', completed_sessions=len(rows),
                        total_sessions=self.data_manager.num_tasks,
                        complete=len(rows) == self.data_manager.num_tasks,
