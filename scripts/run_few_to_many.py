@@ -85,9 +85,10 @@ def run(args):
     (out/'args.json').write_text(json.dumps(vars(args),indent=2))
     rng = torch.Generator().manual_seed(cfg.SEED+800)
     all_ids, real_rows, text_rows = [], [], []
-    banks = {name: [] for name in ('gaussian','frozen','adapt','guided')}
+    banks = {name: [] for name in ('gaussian','frozen','adapt','guided','guided_refresh')}
+    noise_bank = []
     support_bank = []
-    rows, diag = [], []
+    rows, diag, quality = [], [], []
     for task in range(runner.data_manager.num_tasks):
         ids, groups, texts = extract_train(runner,clip,task)
         if task and any(len(g)!=args.shot for g in groups):
@@ -130,7 +131,8 @@ def run(args):
             # Keep only bounded synthetic/representative banks, not old raw images.
             # Base representatives are synthetic too, to respect replay restrictions.
             support_bank.append(g.mean(0,keepdim=True))
-            for name,x in zip(banks,(gaussian,frozen,adapt,guided)):
+            noise_bank.append(noise)
+            for name,x in zip(banks,(gaussian,frozen,adapt,guided,guided)):
                 if not torch.isfinite(x).all():
                     raise ValueError('Nonfinite generation')
                 banks[name].append(x)
@@ -138,6 +140,14 @@ def run(args):
                     generated_mean_cos=float(prototype(x)@prototype(g)),
                     generated_variance=float((x-x.mean(0)).square().sum(-1).mean()),
                     support_variance=float((g-g.mean(0)).square().sum(-1).mean())))
+        # Refresh only old novel distributions, with unchanged noise and stored means.
+        # No old real images or test features are accessed.
+        if task:
+            for c in range(nbase, len(all_ids)-len(ids)):
+                banks['guided_refresh'][c] = generate_group(
+                    flow,support_bank[c],text[c],scale,noise_bank[c],args,device,
+                    prototypes=real.to(device),label=c,guidance=args.guidance,
+                    start=args.guidance_start,temperature=args.temperature)
         # Classifier banks use exact real base means, generated novel means.
         p = {}
         for name, bank in banks.items():
@@ -155,10 +165,29 @@ def run(args):
             scores[name+'_mixed'] = z @ fused.T
             scores[name+'_mixed_text'] = (z@fused.T+raw_text)/2
         # Equal class counts and identical training schedule for all linear heads.
-        for name in ('gaussian','frozen','adapt','guided'):
+        for name in banks:
             training = [torch.cat([g,s]) for g,s in zip(banks[name],support_bank)]
             w = fit_linear(training,args.linear_epochs,cfg.SEED+task,device).cpu()
             scores[name+'_linear'] = z @ w.T
+        w = fit_linear(support_bank,args.linear_epochs,cfg.SEED+task,device).cpu()
+        scores['real_mean_linear'] = z @ w.T
+        # Offline diagnostics only: no test features enter generation or optimization.
+        for c in range(len(all_ids)):
+            heldout = z[y==c]
+            if not len(heldout):
+                continue
+            for name, bank in banks.items():
+                sample = bank[c]
+                # Mean error and dispersion relative to held-out test features.
+                for kind, features in [('generated',sample),('heldout',heldout)]:
+                    ss = features @ real.T
+                    true_score = ss[:,c].clone()
+                    ss[:,c] = -torch.inf
+                    margin = true_score - ss.max(1).values
+                    quality.append(dict(session=task,class_id=c,method=name,kind=kind,
+                        mean_cos_to_heldout=float(prototype(features)@prototype(heldout)),
+                        variance=float((features-features.mean(0)).square().sum(-1).mean()),
+                        mean_margin=float(margin.mean()),conflict_pct=100*float((margin<0).float().mean())))
         for name, logits in scores.items():
             m = metrics(logits,y,nbase,runner.evaluator,task)
             rows.append(dict(experiment=name,session=task,**m))
@@ -168,6 +197,7 @@ def run(args):
                    out/f'bank_session{task}.pt')
         write_csv(out/'metrics.csv',rows)
         write_csv(out/'generation_diagnostics.csv',diag)
+        write_csv(out/'offline_distribution_quality.csv',quality)
         del groups, z, y, scores, adapted
     summary=[]
     for name in dict.fromkeys(r['experiment'] for r in rows):
