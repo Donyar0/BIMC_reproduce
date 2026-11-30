@@ -1,15 +1,26 @@
-# Unified Flow Matching for Few-Shot Class-Incremental Learning
+# Three-module FSCIL research baseline
 
-## Method Overview
+当前保留 exp/vrpl 的 R1_rawblend（CIFAR100 seed=1 历史 A_avg 78.74%, Final 75.04%）。这是研发基线，不是多种子验证后的最终结果。
 
-本分支以每个真实图像特征为起点，以对应类别融合文本原型为终点，仅使用 FM 速度损失训练。CLIP 冻结，增量阶段冻结 Flow。视觉分支只使用真实图像均值原型；文本分支从 t=0 正向单步校准查询特征（alpha=0.15）。不执行反向 Flow、基类视觉软校准或协方差计算；不使用马氏距离与 KNN。
+## Three modules
 
-两组对照均使用 8 次 ResBlock 执行：独立 8 Block 与单个共享 Block 循环 8 次。内部循环与诊断脚本中的外部 Euler 步数独立；正式分类只做一次正向更新。两组分别保存至 output/v2t_independent8_forward_only 和 output/v2t_shared_loop8_forward_only。
+1. `single_flow/global_adapter.py`: frozen CLIP + residual visual Adapter, global CE + feature anchor.
+2. `single_flow/loop_classifier.py`: four shared Transformer updates, real CE at every step, historical relation retention and prototype anchor. No virtual classes or cumulative drift cap in R1.
+3. `single_flow/classification.py`: BiMC statistics and cosine classifier; final score = 0.5 raw BiMC + 0.25 adapted BiMC + 0.25 Loop probability.
+
+Adapter and Loop train only in session 0; both freeze during increment. Keep per-class statistics, not historical images.
+
+## Run
 
 ```bash
-python main.py --data_cfg configs/datasets/cifar100.yaml --train_cfg configs/trainers/unified_flow.yaml
-python main.py --data_cfg configs/datasets/cifar100.yaml --train_cfg configs/trainers/unified_flow_loop8.yaml
+python -m unittest single_flow.test_three_module
+python scripts/run_three_module.py --data_cfg configs/datasets/cifar100.yaml --adapter-epochs 1 --epochs 1 --iterations 5
+nohup python -u scripts/run_three_module.py --data_cfg configs/datasets/cifar100.yaml > three_module.log 2>&1 &
 ```
+
+Use `--adapter-run <directory>` to load a previous global adapter, or `--loop-run <directory>` to reuse both adapter_global.pt and R1.pt from the same run. Use --trusted-checkpoints only for trusted local checkpoints if necessary. All outputs are written to a new timestamped directory under output/three_module. Report bimc, R0_global, R1 and R1_rawblend for controlled comparison.
+
+Legacy experiments are archived on exp/vrpl, exp/dpcl-loop-bimc, exp/loop-classifier, exp/few-to-many-flow and their commits. Original BiMC baseline and dataset configuration remain available. DPCL inspired earlier experiments but the current global adapter does not use its virtual-label mechanism.
 
 ## Installation
 
