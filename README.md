@@ -2,9 +2,9 @@
 
 ## Method Overview
 
-本分支以每个真实图像特征为起点，以对应类别融合文本原型为终点，仅使用 FM 速度损失训练。CLIP 冻结，增量阶段冻结 Flow。视觉分支反向积分文本原型并融合真实视觉原型；文本分支从 t=0 正向单步校准查询特征（alpha=0.15），保持原双分支融合。
+本分支以每个真实图像特征为起点，以对应类别融合文本原型为终点，仅使用 FM 速度损失训练。CLIP 冻结，增量阶段冻结 Flow。视觉分支只使用真实图像均值原型；文本分支从 t=0 正向单步校准查询特征（alpha=0.15）。不执行反向 Flow、基类视觉软校准或协方差计算；不使用马氏距离与 KNN。
 
-两组对照均使用 8 次 ResBlock 执行：独立 8 Block 与单个共享 Block 循环 8 次。内部循环与外部 Euler 步数独立，后者保持原配置。两组分别保存至 output/v2t_independent8 和 output/v2t_shared_loop8。
+两组对照均使用 8 次 ResBlock 执行：独立 8 Block 与单个共享 Block 循环 8 次。内部循环与诊断脚本中的外部 Euler 步数独立；正式分类只做一次正向更新。两组分别保存至 output/v2t_independent8_forward_only 和 output/v2t_shared_loop8_forward_only。
 
 ```bash
 python main.py --data_cfg configs/datasets/cifar100.yaml --train_cfg configs/trainers/unified_flow.yaml
