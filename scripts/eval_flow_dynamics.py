@@ -162,7 +162,7 @@ def evaluate(run, args):
             raise ValueError(f'Missing test classes at session {task}')
         text = bank['text'].float().to(device)
 
-        visual = query @ bank['prototypes'].float().to(device).T
+        visual = query @ bank['real'].float().to(device).T
         raw = query @ text.T
         gamma = cfg.FLOW.GAMMA
         base = targets < nbase
@@ -192,7 +192,7 @@ def evaluate(run, args):
                                 name+'_wrong_to_correct_pct': pct_local(~before & correct, group)})
                 rows.append(row)
                 families.setdefault((family, steps, branch), []).append((step, time, correct, margin))
-                if family == 'alpha' and abs(time-cfg.FLOW.ALPHA)<1e-8 and branch == 'fusion' and task in original_rows:
+                if family == 'alpha' and abs(time-cfg.FLOW.ALPHA)<1e-8 and branch == 'fusion' and original.get('method') == 'unified_flow_forward_only' and task in original_rows:
                     ref = original_rows[task]['mean_acc']
                     checks[-1].update(saved_full_acc=ref, reproduced_full_acc=row['mean_acc'],
                                       full_acc_delta=row['mean_acc']-ref)
