@@ -25,16 +25,12 @@ TRAINER:
 
     PROTOTYPE_CACHE_DIR: ""  # e.g. output/bimc_prototypes; export training/support statistics
 
-    VISION_CALIBRATION: True
-    LAMBDA_I: 0.1 
-    TAU: 16        
-
+    VISION_CALIBRATION: False
+    
     TEXT_CALIBRATION: True
     LAMBDA_T: 0.5
 
-    GAMMA_BASE: 1.0
-    GAMMA_INC: 5.0
-
+    
     USING_ENSEMBLE: False  # FM-only scoring; BiMC ensemble is not used
 
 
@@ -49,9 +45,6 @@ FLOW:
   SHARED_RESBLOCK: True
   HIDDEN: 0  # 0 uses CLIP feature dimension
   TARGET: "sample"
-  STEPS: 8
-  OUTPUT_DIR: "output/v2t_shared_loop8"
+  OUTPUT_DIR: "output/v2t_shared_loop8_forward_only"
   ALPHA: 0.15
-  BETA_BASE: 0.1
-  BETA_INC: 0.5  # validation search: 0.3 to 0.6
   GAMMA: 0.5  # validation search: 0.4 to 0.7
