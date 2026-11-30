@@ -1,5 +1,4 @@
 """Few-to-many visual feature generation. No query transport or test data training."""
-import copy
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -14,15 +13,14 @@ class DistributionFlow(nn.Module):
         self.time = TimestepEmbedder(hidden)
         self.blocks = nn.ModuleList(ResBlock(hidden) for _ in range(blocks))
         self.head = FinalLayer(hidden, dim)
-        self.adapter = nn.Linear(dim, dim, bias=False)
-        nn.init.zeros_(self.adapter.weight)
+        self.adapter = nn.Parameter(torch.zeros(dim))
 
     def forward(self, x, t, mu, text):
         cond = self.time(t) + self.condition(torch.cat([mu, text], -1))
         h = self.input_proj(x)
         for block in self.blocks:
             h = block(h, cond)
-        return self.head(h, cond) + self.adapter(x-mu)
+        return self.head(h, cond) + self.adapter*(x-mu)
 
 
 def source(mu, scale, noise):
@@ -54,10 +52,8 @@ def train_flow(model, groups, texts, scale, *, shot, epochs, iterations, batch,
     rng = torch.Generator().manual_seed(seed)
     model.train()
     model.requires_grad_(not incremental)
-    if incremental:
-        # Reset from base for each session; only train a small diagonal correction.
-        # Use a full matrix parameter but constrain its gradient to the diagonal.
-        model.adapter.requires_grad_(True)
+    # Base generator has no adapter; incremental training only updates D parameters.
+    model.adapter.requires_grad_(incremental)
     optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr)
     history = []
     for e in range(epochs):
@@ -72,9 +68,6 @@ def train_flow(model, groups, texts, scale, *, shot, epochs, iterations, batch,
                 raise RuntimeError('Nonfinite FM loss')
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
-            if incremental:
-                grad = model.adapter.weight.grad
-                grad.copy_(torch.diag(torch.diagonal(grad)))
             optimizer.step()
             total += loss.item()
         history.append(total/iterations)
