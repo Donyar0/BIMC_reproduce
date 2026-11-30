@@ -134,38 +134,40 @@ def loss_for(weights,initial,query,labels,is_current,temperature,
     return ce+retention*keep+anchor*drift,ce,keep
 
 
-def train_classifier(groups,texts,*,mode,depth,deep,epochs,iterations,hidden,heads,
-                     shot,old_support,queries,lr,seed,device,temperature=.05,
-                     retention=.2,anchor=.5,text_weight=.5,max_update=.2,min_classes=20,max_drift=None):
+def train_r1(groups,text,*,epochs,iterations,hidden=256,heads=4,
+               shot=5,queries=8,old_support=128,lr=2e-4,seed=1,device='cuda',
+               depth=4,max_update=.2,temperature=.05,
+               retention=.2,anchor=.5,min_classes=20):
     torch.manual_seed(seed)
-    model=LoopClassifier(texts.shape[-1],hidden,heads,mode,depth,max_update,max_drift).to(device)
+    model=LoopClassifier(text.shape[-1],hidden,heads,'shared',depth,max_update,None).to(device)
     rng=torch.Generator().manual_seed(seed+123)
-    optimizer=torch.optim.AdamW(model.parameters(),lr=lr,weight_decay=1e-4)
-    history=[]
-    for e in range(epochs):
-        sums=[0.,0.,0.,0.]
+    opt=torch.optim.AdamW(model.parameters(),lr=lr,weight_decay=1e-4)
+    hist=[]
+    for epoch in range(epochs):
         model.train()
+        totals=[0.]*4
         for _ in range(iterations):
-            v,t,count,base,current,disp,q,y=make_episode(groups,texts,rng,shot,
-                old_support,queries,min_classes,device)
-            init=initial_weights(v,t,count,text_weight)
-            path=model(v,t,count,base,current,disp,initial=init)
-            selected=path if deep else path[-1:]
-            losses=[loss_for(w,init,q,y,current,temperature,retention,anchor) for w in selected]
-            loss=torch.stack([x[0] for x in losses]).mean()
+            v,t,n,b,c,d,q,y=make_episode(groups,text,rng,shot,old_support,queries,min_classes,device)
+            init=initial_weights(v,t,n)
+            path=model(v,t,n,b,c,d,initial=init)
+            ls=[]; cs=[]
+            for i,w in enumerate(path):
+                l,ce,_=loss_for(w,init,q,y,c,temperature,retention,anchor)
+                ls.append(l); cs.append(ce)
+            loss=torch.stack(ls).mean()
             if not torch.isfinite(loss):
-                raise RuntimeError('Nonfinite loss')
-            optimizer.zero_grad(set_to_none=True)
+                raise RuntimeError('Nonfinite R1 loss')
+            opt.zero_grad(set_to_none=True)
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(),1.)
-            optimizer.step()
+            opt.step()
             with torch.no_grad():
                 acc=(q@path[-1].T).argmax(-1).eq(y).float().mean()*100
-                init_acc=(q@init.T).argmax(-1).eq(y).float().mean()*100
-            for i,value in enumerate((loss,losses[-1][1],acc,init_acc)):
-                sums[i]+=float(value.detach())
-        row=dict(epoch=e+1,loss=sums[0]/iterations,ce=sums[1]/iterations,
-                 episode_acc=sums[2]/iterations,initial_acc=sums[3]/iterations)
-        history.append(row)
-        print(f'{mode} depth={depth} deep={deep} epoch={e+1} loss={row["loss"]:.5f} acc={row["episode_acc"]:.2f} initial={row["initial_acc"]:.2f}',flush=True)
-    return model.eval().requires_grad_(False),history
+                drift=(path[-1]-init).norm(dim=-1).mean()
+            for j,x in enumerate((loss,torch.stack(cs).mean(),acc,drift)):
+                totals[j]+=float(x.detach())
+        row=dict(epoch=epoch+1,**{k:v/iterations for k,v in zip(
+            ('loss','real_ce','episode_acc','drift'),totals)})
+        hist.append(row)
+        print(f'R1 epoch={epoch+1} loss={row["loss"]:.5f} acc={row["episode_acc"]:.2f}',flush=True)
+    return model.eval().requires_grad_(False),hist
