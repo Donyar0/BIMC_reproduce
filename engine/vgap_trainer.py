@@ -29,7 +29,12 @@ def cache_support(clip,loader,ids,cap,seed,device):
                       shuffle=False,num_workers=loader.num_workers,pin_memory=True)
     result={int(c):[] for c in ids}
     for b in subset:
-        _,p=image_tokens(clip,b['image'].to(device))
+        images=b['image'].to(device)
+        z,p=image_tokens(clip,images)
+        if not any(result.values()):
+            ref=F.normalize(clip.encode_image(images).float(),dim=-1)
+            if not torch.allclose(z,ref,atol=.002,rtol=.002):
+                raise RuntimeError('VGAP patch extraction differs from native image encoder')
         for j,c in enumerate(b['label'].tolist()):
             result[c].append((int(b['idx'][j]),[x[j].half().cpu() for x in p]))
     return result
@@ -64,10 +69,12 @@ def train_variant(clip,cache,z,y,tokens,anchors,args,mode,gamma,pseudo,seed,devi
             choices=[]; query=[]; labels=[]
             for j,c in enumerate(cs):
                 n=args.shot if pseudo and j>=len(cs)//2 else args.rich_shot
-                ix=torch.randperm(len(cache[c]),generator=rng)[:n].tolist()
-                choices.append(ix)
-                # Exclude selected support indices; query is from base training only.
-                used=torch.tensor([cache[c][k][0] for k in ix])
+                # Reserve the same maximum support set in every variant.
+                # The pseudo-novel branch uses a subset; queries and class
+                # order therefore match across ordinary/pseudo episodes.
+                reserve=torch.randperm(len(cache[c]),generator=rng)[:max(args.rich_shot,args.shot)].tolist()
+                choices.append(reserve[:n])
+                used=torch.tensor([cache[c][k][0] for k in reserve])
                 available=groups[c][~torch.isin(groups[c],used)]
                 if len(available)<args.queries:
                     raise ValueError('Not enough disjoint training queries for class '+str(c))
