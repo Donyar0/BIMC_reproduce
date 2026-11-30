@@ -14,8 +14,9 @@ from utils.util import set_gpu,set_seed
 from engine.engine import Runner
 from run_few_to_many import extract_test,write_csv
 from eval_flow_ablation import metrics
-from single_flow.dpcl_adapter import train_adapter,transform
-from single_flow.loop_classifier import train_classifier,initial_weights
+from single_flow.dpcl_adapter import train_adapter,transform,FeatureAdapter
+from single_flow.loop_classifier import train_classifier,initial_weights,LoopClassifier
+from single_flow.class_aware_fusion import fuse,candidates,select_fusion
 
 
 def unit(x):
@@ -106,6 +107,64 @@ def loop_scores(z,state,text,model,nbase,start,task,device):
     return z@w.cpu().T,(w-init).norm(dim=-1).mean().item()
 
 
+def load_local(path,a):
+    return torch.load(path,map_location='cpu',weights_only=not a.trusted_checkpoints)
+
+
+@torch.no_grad()
+def validation_episodes(groups,txt,desc,dy,adapter,model,a,cfg,device):
+    # Image-disjoint validation when training with --validation-holdout.
+    # For old checkpoints these are in-sample base diagnostics, not unseen-class validation.
+    rng=torch.Generator().manual_seed(cfg.SEED+1947)
+    n=len(groups)
+    shot=cfg.DATASET.NUM_INC_SHOT
+    episodes=[]
+    for _ in range(a.validation_episodes):
+        ids=torch.randperm(n,generator=rng)
+        k=max(1,round(n*.4))
+        nb=n-k
+        support=[]; queries=[]; labels=[]
+        for i,c in enumerate(ids.tolist()):
+            g=groups[c]
+            perm=torch.randperm(len(g),generator=rng)
+            nq=min(8,len(g)-shot)
+            ns=min(128,len(g)-nq) if i<nb else shot
+            if nq<1 or ns<1:
+                raise ValueError('Insufficient validation images')
+            support.append(transform(adapter,g[perm[:ns]],device))
+            queries.append(transform(adapter,g[perm[ns:ns+nq]],device))
+            labels.extend([i]*nq)
+        state={}
+        make_state(support[:nb],0,cfg,state)
+        make_state(support[nb:],1,cfg,state)
+        q=torch.cat(queries)
+        tr=txt[ids]
+        # Remap descriptions to episodic class order.
+        ds=[]; dl=[]
+        for i,c in enumerate(ids.tolist()):
+            d=desc[dy==c]
+            ds.append(d); dl.append(torch.full((len(d),),i,dtype=torch.long))
+        p,_=bimc_scores(q,state,tr,torch.cat(ds),torch.cat(dl),nb,cfg,device)
+        logits,_=loop_scores(q,state,unit(tr),model,nb,nb,1,device)
+        episodes.append((p,logits.softmax(-1),nb,torch.tensor(labels)))
+    return episodes
+
+
+def split_validation(groups,holdout,seed):
+    if not holdout:
+        return groups,groups
+    rng=torch.Generator().manual_seed(seed+817)
+    train=[]; val=[]
+    for g in groups:
+        n=max(14,round(len(g)*holdout))
+        if len(g)-n<16:
+            raise ValueError('Insufficient images for validation holdout')
+        idx=torch.randperm(len(g),generator=rng)
+        train.append(g[idx[n:]])
+        val.append(g[idx[:n]])
+    return train,val
+
+
 def run(a):
     cfg=setup_cfg(a.data_cfg,a.train_cfg)
     cfg.defrost()
@@ -127,6 +186,20 @@ def run(a):
     (out/'config.yaml').write_text(cfg.dump())
     (out/'args.json').write_text(json.dumps(vars(a),indent=2))
     adapters={'raw':None}
+    chosen={}; validation_rows=[]
+    reuse=Path(a.reuse_run) if a.reuse_run else None
+    if reuse:
+        from yacs.config import CfgNode
+        old=CfgNode.load_cfg((reuse/'config.yaml').read_text())
+        for key in ('DATASET','MODEL','SEED','TRAINER'):
+            if old[key]!=cfg[key]:
+                raise ValueError('Checkpoint config mismatch: '+key)
+        if a.validation_holdout:
+            raise ValueError('Old checkpoints cannot retroactively hold out training images')
+        if a.strength_grid:
+            raise ValueError('Strength grid requires retraining')
+    variants=[(m,m,a.strength) for m in a.adapter_modes]
+    variants += [('dynamic_s'+str(x).replace('.','p'),'dynamic',x) for x in a.strength_grid if x!=a.strength]
     virtuals={}; loops={}; states={}; rows=[]; drifts=[]
     text_rows=[]; desc_rows=[]; dy_rows=[]
     for task in range(runner.data_manager.num_tasks):
@@ -144,10 +217,19 @@ def run(a):
         all_desc=torch.cat(desc_rows); all_dy=torch.cat(dy_rows)
         if task==0:
             nbase=len(ids)
-            for mode in a.adapter_modes:
-                adapter,virtual,hist=train_adapter(groups,unit(txt),mode=mode,
+            fit_groups,val_groups=split_validation(groups,a.validation_holdout,cfg.SEED)
+            for mode,loss_mode,strength in variants:
+                if reuse:
+                    ck=load_local(reuse/f'adapter_{mode}.pt',a)
+                    adapter=FeatureAdapter(text.shape[-1],ck['hidden'],ck['strength']).to(device)
+                    adapter.load_state_dict(ck['state_dict'])
+                    adapter.eval().requires_grad_(False)
+                    virtual=ck['virtual']
+                    hist=[]
+                else:
+                    adapter,virtual,hist=train_adapter(fit_groups,unit(txt),mode=loss_mode,
                     epochs=a.adapter_epochs,iterations=a.iterations,hidden=a.hidden,
-                    strength=a.strength,lr=a.lr,seed=cfg.SEED,device=device,
+                    strength=strength,lr=a.lr,seed=cfg.SEED,device=device,
                     way=50 if nbase>=100 else 30,shot=3 if nbase>=100 else 5,
                     queries=3 if nbase>=100 else 5,mix=10 if nbase>=100 else 3,
                     pseudo_count=5 if nbase>=100 else 10,
@@ -156,7 +238,7 @@ def run(a):
                     anchor_weight=a.feature_anchor)
                 adapters[mode]=adapter; virtuals[mode]=virtual.cpu()
                 torch.save(dict(state_dict=adapter.state_dict(),virtual=virtual.cpu(),
-                    hidden=a.hidden,strength=a.strength),out/f'adapter_{mode}.pt')
+                    hidden=adapter.net[0].out_features,strength=adapter.strength),out/f'adapter_{mode}.pt')
                 write_csv(out/f'adapter_{mode}_training.csv',hist)
         z,y=extract_test(runner,clip,task)
         scores={}
@@ -166,10 +248,25 @@ def run(a):
             if task==0 and not a.no_loop and mode in ('raw','dynamic'):
                 for stable in (False,True):
                     name=mode+('_stable' if stable else '_loop')
-                    model,hist=train_loop(g,text,a,cfg,device,stable)
+                    if reuse:
+                        ck=load_local(reuse/f'{name}.pt',a)
+                        model=LoopClassifier(ck['dim'],ck['hidden'],4,'shared',4,ck['max_update'],ck['max_drift']).to(device)
+                        model.load_state_dict(ck['state_dict'])
+                        model.eval().requires_grad_(False)
+                        hist=[]
+                    else:
+                        fit_g=[transform(adapter,x,device) for x in fit_groups]
+                        model,hist=train_loop(fit_g,text,a,cfg,device,stable)
+                    if a.class_aware:
+                        episodes=validation_episodes(val_groups,txt,desc,dy,adapter,model,a,cfg,device)
+                        best,vr=select_fusion(episodes)
+                        chosen[name]=best
+                        validation_rows.extend(dict(model=name,**row) for row in vr)
+                        write_csv(out/'fusion_validation.csv',validation_rows)
+                        (out/'selected_fusion.json').write_text(json.dumps(dict(selection_scope='heldout_base_images' if a.validation_holdout else 'in_sample_base_diagnostic',selected=chosen),indent=2))
                     loops[name]=model
                     torch.save(dict(state_dict=model.state_dict(),max_drift=model.max_drift,
-                        hidden=a.hidden,dim=text.shape[-1],max_update=a.max_update),
+                        hidden=model.input.out_features,dim=text.shape[-1],max_update=model.max_update),
                         out/f'{name}.pt')
                     write_csv(out/f'{name}_training.csv',hist)
             state=states.setdefault(mode,{})
@@ -182,7 +279,7 @@ def run(a):
                 # Preserve zero-shot semantics: combine adapted visual score with
                 # original BiMC, rather than making all predictions rely on adapter.
                 scores[prefix+'_rawblend']=(base_score+scores['bimc'])/2
-            if mode in virtuals and mode in ('fixed','dynamic'):
+            if mode in virtuals and (mode in ('fixed','dynamic') or mode.startswith('dynamic_s')):
                 d=virtuals[mode]
                 v=torch.stack(state['visual'])
                 projected=q@d.T
@@ -201,6 +298,15 @@ def run(a):
                 scores[prefix+'_'+suffix]=(1-a.loop_weight)*base_score+a.loop_weight*prob
                 if mode!='raw':
                     scores[prefix+'_'+suffix+'_rawblend']=(scores[prefix+'_'+suffix]+scores['bimc'])/2
+                if a.class_aware:
+                    best=chosen[name]
+                    f=fuse(base_score,prob,nbase,best['base_weight'],best['novel_weight'],preserve_mass=best['preserve_mass'])
+                    scores[prefix+'_'+suffix+'_selected']=f
+                    if mode!='raw':
+                        scores[prefix+'_'+suffix+'_selected_rawblend']=(f+scores['bimc'])/2
+                    if a.report_grid:
+                        for tag,wb,wn,mass in candidates():
+                            scores[prefix+'_'+suffix+'_'+tag]=fuse(base_score,prob,nbase,wb,wn,preserve_mass=mass)
                 drifts.append(dict(session=task,experiment=name,mean_drift=drift))
         for name,logits in scores.items():
             if not torch.isfinite(logits).all():
@@ -217,6 +323,7 @@ def run(a):
         rr=[r for r in rows if r['experiment']==name]
         last=rr[-1]
         summary.append(dict(experiment=name,average_acc=sum(r['mean_acc'] for r in rr)/len(rr),
+            a_base=rr[0]['mean_acc'],a_navg=sum(r['mean_acc'] for r in rr[1:])/max(1,len(rr)-1),
             final_acc=last['mean_acc'],final_base=last['base_avg_acc'],final_novel=last['inc_avg_acc'],
             final_harmonic=last['harmonic_acc'],novel_to_base_pct=last['novel_to_base_pct']))
     write_csv(out/'summary.csv',summary)
@@ -233,6 +340,13 @@ if __name__=='__main__':
     p.add_argument('--gpu')
     p.add_argument('--adapter-modes',nargs='*',choices=['global','proto','fixed','dynamic'],default=['global','proto','fixed','dynamic'])
     p.add_argument('--no-loop',action='store_true')
+    p.add_argument('--reuse-run')
+    p.add_argument('--trusted-checkpoints',action='store_true')
+    p.add_argument('--class-aware',action='store_true')
+    p.add_argument('--report-grid',action='store_true',help='Exploratory grid, not for test-based parameter selection')
+    p.add_argument('--validation-episodes',type=int,default=12)
+    p.add_argument('--validation-holdout',type=float,default=0.)
+    p.add_argument('--strength-grid',nargs='*',type=float,default=[])
     for name,val in [('adapter-epochs',30),('loop-epochs',50),('iterations',100),
                      ('hidden',256),('virtual-topk',20)]:
         p.add_argument('--'+name,type=int,default=val)
@@ -243,4 +357,6 @@ if __name__=='__main__':
     a=p.parse_args()
     if min(a.adapter_epochs,a.loop_epochs,a.iterations,a.hidden,a.virtual_topk,a.lr,a.strength,a.max_update)<=0 or a.hidden%4 or not 0<a.max_drift<2 or not 0<=a.loop_weight<=1 or not 0<=a.virtual_weight<=1 or min(a.proto_weight,a.pseudo_weight,a.feature_anchor)<0:
         p.error('Invalid hyperparameters')
+    if not 0<=a.validation_holdout<.5 or a.validation_episodes<1 or any(x<=0 for x in a.strength_grid):
+        p.error('Invalid validation or strength settings')
     run(a)
