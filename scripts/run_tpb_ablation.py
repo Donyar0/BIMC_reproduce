@@ -13,6 +13,7 @@ from main import setup_cfg
 from utils.util import set_seed,set_gpu
 from models.bimc import BiMC
 from models.tpb import fit_tpb
+import models.clip.clip as tokenizer
 from datasets.data_manager import DatasetManager
 from utils.evaluator import AccuracyEvaluator
 
@@ -67,8 +68,21 @@ def run(a):
             namesbank.append(t); anchorbank.append(unit(native))
             allnames=torch.cat(namesbank); allanchors=torch.cat(anchorbank)
             allv=torch.cat(visual)
-            local={'baseline':native,'name':t}
-        pools=[d[dy==c] for c in ids]
+            local={'baseline':native,'baselineunit':unit(native),'name':t}
+        # Optional manual templates share the same candidate bank across B1-B4.
+        templates=['a photo of the {}.','a close-up photo of a {}.',
+                   'a photo of a small {}.','a photo of a large {}.',
+                   'a cropped photo of a {}.','a bright photo of a {}.']
+        pools=[]
+        with torch.no_grad():
+            for i,c in enumerate(ids):
+                pool=d[dy==c]
+                if a.prompt_pool=='mixed':
+                    name=str(names[i]).replace('_',' ').replace('-',' ')
+                    tok=tokenizer.tokenize([p.format(name) for p in templates]).to(device)
+                    pool=torch.cat((pool,unit(model.clip_model.encode_text(tok))))
+                pools.append(pool)
+
         # B1/B2/B3 use same candidate bank. B2 repeats deterministic GPC
         # without reweighting, a negative control expected to equal B1.
         specs={'B1':(1,False,False),'B2':(a.rounds,False,False),
@@ -145,9 +159,13 @@ if __name__=='__main__':
     p.add_argument('--train_cfg',default='configs/trainers/bimc.yaml')
     p.add_argument('--gpu',default='0;')
     p.add_argument('--seed',type=int,default=1)
+    p.add_argument('--prompt-pool',choices=['descriptions','mixed'],default='descriptions')
     p.add_argument('--rounds',type=int,default=5)
     p.add_argument('--passes',type=int,default=2)
     p.add_argument('--dup',type=int,default=4)
     p.add_argument('--rate',type=float,default=.5)
     p.add_argument('--output',default='output/bimc_tpb')
-    run(p.parse_args())
+    a=p.parse_args()
+    if min(a.rounds,a.passes,a.dup)<1 or not 0<a.rate<=1:
+        p.error('Invalid boosting parameters')
+    run(a)
