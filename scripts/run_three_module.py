@@ -14,6 +14,7 @@ from engine.engine import Runner
 from single_flow.classification import extract,make_state,bimc_scores,loop_scores,unit,extract_test,write_csv,metrics
 from single_flow.global_adapter import FeatureAdapter,train_adapter,transform
 from single_flow.loop_classifier import train_r1,LoopClassifier
+from single_flow.recurrent_flow import train_flow,MODES
 
 
 def run(a):
@@ -80,23 +81,38 @@ def run(a):
                 hidden=adapter.net[0].out_features,strength=adapter.strength),out/'adapter_global.pt')
         g=[transform(adapter,x,device) for x in groups]
         if task==0:
-            name='R1'
-            if a.loop_run:
-                ck=torch.load(Path(a.loop_run)/'R1.pt',map_location='cpu',weights_only=not a.trusted_checkpoints)
-                model=LoopClassifier(ck['dim'],ck['hidden'],4,'shared',ck['depth'],ck['max_update'],None).to(device)
-                model.load_state_dict(ck['state_dict'])
-                model.eval().requires_grad_(False)
-                hist=[]
-            else:
-                model,hist=train_r1(g,text,epochs=a.epochs,
+            if 'R1' in a.variants:
+                name='R1'
+                a.variants=list(dict.fromkeys(a.variants))
+    if a.fm_ce_weight<0:
+        p.error('FM CE weight must be nonnegative')
+    if a.loop_run:
+                    ck=torch.load(Path(a.loop_run)/'R1.pt',map_location='cpu',weights_only=not a.trusted_checkpoints)
+                    model=LoopClassifier(ck['dim'],ck['hidden'],4,'shared',ck['depth'],ck['max_update'],None).to(device)
+                    model.load_state_dict(ck['state_dict'])
+                    model.eval().requires_grad_(False)
+                    hist=[]
+                else:
+                    model,hist=train_r1(g,text,epochs=a.epochs,
+                        iterations=a.iterations,hidden=a.hidden,shot=cfg.DATASET.NUM_INC_SHOT,
+                        lr=a.lr,seed=cfg.SEED,device=device,depth=a.depth,
+                        max_update=a.max_update)
+                models[name]=model
+                torch.save(dict(state_dict={k:v.cpu() for k,v in model.state_dict().items()},
+                    variant=name,dim=text.shape[-1],hidden=model.input.out_features,depth=model.depth,
+                    max_update=model.max_update,max_drift=None),out/f'{name}.pt')
+                write_csv(out/f'{name}_training.csv',hist)
+            for name in a.variants:
+                if name == 'R1':
+                    continue
+                model,hist=train_flow(g,text,mode=name,epochs=a.epochs,
                     iterations=a.iterations,hidden=a.hidden,shot=cfg.DATASET.NUM_INC_SHOT,
-                    lr=a.lr,seed=cfg.SEED,device=device,depth=a.depth,
-                    max_update=a.max_update)
-            models[name]=model
-            torch.save(dict(state_dict={k:v.cpu() for k,v in model.state_dict().items()},
-                variant=name,dim=text.shape[-1],hidden=model.input.out_features,depth=model.depth,
-                max_update=model.max_update,max_drift=None),out/f'{name}.pt')
-            write_csv(out/f'{name}_training.csv',hist)
+                    lr=a.lr,seed=cfg.SEED,device=device,depth=a.depth,ce_weight=a.fm_ce_weight)
+                models[name]=model
+                torch.save(dict(state_dict={k:v.cpu() for k,v in model.state_dict().items()},
+                    variant=name,dim=text.shape[-1],hidden=a.hidden,depth=a.depth),
+                    out/f'{name}.pt')
+                write_csv(out/f'{name}_training.csv',hist)
         make_state(groups,task,cfg,states['raw'])
         make_state(g,task,cfg,states['global'])
         z,y=extract_test(runner,clip,task)
@@ -112,6 +128,8 @@ def run(a):
                 logits,drift=loop_scores(q,states['global'],text,model,nbase,start,task,device)
                 prob=logits.softmax(-1)
                 fused=(1-a.loop_weight)*base+a.loop_weight*prob
+                if name!='R1':
+                    scores[name+'_only']=prob
                 scores[name]=fused
                 scores[name+'_rawblend']=(fused+raw)/2
                 drifts.append(dict(experiment=name,session=task,mean_drift=drift))
@@ -151,6 +169,9 @@ if __name__=='__main__':
     p.add_argument('--trusted-checkpoints',action='store_true')
     p.add_argument('--seed',type=int)
     p.add_argument('--gpu')
+    p.add_argument('--variants',nargs='+',choices=['R1',*MODES],default=['R1'],
+                   help='R1 original Loop; F2 regression; F3 MLP-FM; F4 attention-FM; F5 attention-FM+CE')
+    p.add_argument('--fm-ce-weight',type=float,default=.1)
     p.add_argument('--loop-run',help='Original R1 run directory; uses matching adapter from the same run')
     for name,val in [('epochs',50),('adapter-epochs',30),('iterations',100),
                      ('hidden',256),('depth',4)]:
