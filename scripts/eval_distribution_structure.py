@@ -18,7 +18,7 @@ from utils.util import set_gpu,set_seed
 from engine.engine import Runner
 from run_few_to_many import extract_train,extract_test,write_csv
 from eval_flow_ablation import metrics
-from single_flow.distribution_flow import fit_linear,DistributionFlow,generate
+from single_flow.distribution_flow import fit_linear
 from single_flow.distribution_diagnostics import (
     covariance,regularize,gaussian_residual,recenter,bimc_center,related_cov,
     maha_scores,quality,post_guidance)
@@ -56,9 +56,6 @@ def run(args):
     device=runner.device
     ck=load(run/'base_flow.pt')
     settings=json.loads((run/'args.json').read_text())
-    flow=DistributionFlow(ck['dim'],ck['hidden'],ck['blocks']).to(device)
-    flow.load_state_dict(ck['state_dict'])
-    flow.eval().requires_grad_(False)
     rng=torch.Generator().manual_seed(cfg.SEED+800)
     drng=torch.Generator().manual_seed(cfg.SEED+901)
     directions=F.normalize(torch.randn(ck['dim'],args.projections,generator=drng),dim=0)
@@ -108,7 +105,7 @@ def run(args):
                 raise ValueError('Unexpected support count')
             m=mu[j]
             representatives.append(g.clone())
-            iso=gaussian_residual(noise,torch.eye(ck['dim'])*scale)
+            iso=noise*scale**.5
             fm=saved['synthetic']['frozen'][c].float()
             guided=saved['synthetic']['guided'][c].float()
             if fm.shape!=noise.shape:
@@ -117,10 +114,10 @@ def run(args):
             rel=related_cov(m,base_mu,base_cov)
             # Work on raw Euclidean translated vectors for covariance comparisons.
             # Normalize only for cosine/linear classification.
-            arms=[m+iso, m+gaussian_residual(noise,shared),
-                  m+gaussian_residual(noise,rel),
-                  m+gaussian_residual(noise,regularize(real_covs[c],args.shrink,scale)),
-                  fm,recenter(fm,m),recenter(fm,bc),fm.mean(0)+iso,
+            arms=[recenter(iso,m), recenter(gaussian_residual(noise,shared),m),
+                  recenter(gaussian_residual(noise,rel),m),
+                  recenter(gaussian_residual(noise,regularize(real_covs[c],args.shrink,scale)),m),
+                  fm,recenter(fm,m),recenter(fm,bc),recenter(iso,fm.mean(0)),
                   guided,post_guidance(fm.to(device),F.normalize(real,dim=-1).to(device),
                      c,settings['guidance']*(1-settings['guidance_start']),
                      max(1,round(settings['steps']*(1-settings['guidance_start']))),
@@ -133,6 +130,9 @@ def run(args):
                 recenter_mean_error=float((banks['E6_fm_recenter'][-1].mean(0)-m).norm()),
                 recenter_cov_error=float((covariance(fm)-covariance(banks['E6_fm_recenter'][-1])).norm())))
         z,y=extract_test(runner,clip,task)
+        # BiMC-style global covariance: session covariances weighted by class count.
+        session_cov=covariance(torch.cat(groups))
+        global_cov=session_cov if task==0 else (offset*global_cov+len(ids)*session_cov)/len(real)
         zdev=z.to(device)
         real_norm=F.normalize(real,dim=-1)
         raw_text=z@text_all.T
@@ -145,6 +145,8 @@ def run(args):
         real_cov=torch.stack(real_covs)
         scores['shared_maha']=maha_scores(zdev,real.to(device),
             shared.expand(len(real),-1,-1).to(device),args.shrink,scale).cpu()
+        scores['global_session_maha']=maha_scores(zdev,real.to(device),
+            global_cov.expand(len(real),-1,-1).to(device),args.shrink,scale).cpu()
         scores['class_shrink_maha']=maha_scores(zdev,real.to(device),
             real_cov.to(device),args.shrink,scale).cpu()
         centers=real.clone()
@@ -152,6 +154,14 @@ def run(args):
             centers[c]=bimc_center(real[c],base_mu)
         scores['bimc_center_cosine']=z@F.normalize(centers,dim=-1).T
         scores['bimc_center_text']=(scores['bimc_center_cosine']+raw_text)/2
+        # HyCal-inspired visual-only hybrid: not the full paper's fused embedding.
+        cos=z@real_norm.T
+        md=scores['class_shrink_maha']
+        md=(md-md.min(1,keepdim=True).values)/(md.max(1,keepdim=True).values-md.min(1,keepdim=True).values).clamp_min(1e-8)
+        counts=torch.tensor([len(g) for g in groups],dtype=torch.float32)
+        sample_counts=counts if task==0 else torch.cat([sample_counts,counts])
+        w=torch.sigmoid((sample_counts-args.hybrid_threshold)/args.hybrid_scale)
+        scores['hybrid_visual_shrink']=w*md+(1-w)*(cos+1)/2
         for name,bank in banks.items():
             if task==0:
                 continue
@@ -231,7 +241,9 @@ if __name__=='__main__':
     p.add_argument('--projections',type=int,default=64)
     p.add_argument('--quality-samples',type=int,default=100)
     p.add_argument('--bandwidth',type=float,default=.5)
+    p.add_argument('--hybrid-threshold',type=float,default=10.)
+    p.add_argument('--hybrid-scale',type=float,default=5.)
     a=p.parse_args()
-    if not 0<a.shrink<=1 or min(a.linear_epochs,a.projections,a.quality_samples,a.bandwidth)<=0:
+    if not 0<a.shrink<=1 or min(a.linear_epochs,a.projections,a.quality_samples,a.bandwidth,a.hybrid_scale)<=0:
         p.error('Invalid diagnostic settings')
     run(a)
