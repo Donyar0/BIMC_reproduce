@@ -83,10 +83,7 @@ def run(a):
         if task==0:
             if 'R1' in a.variants:
                 name='R1'
-                a.variants=list(dict.fromkeys(a.variants))
-    if a.fm_ce_weight<0:
-        p.error('FM CE weight must be nonnegative')
-    if a.loop_run:
+                if a.loop_run:
                     ck=torch.load(Path(a.loop_run)/'R1.pt',map_location='cpu',weights_only=not a.trusted_checkpoints)
                     model=LoopClassifier(ck['dim'],ck['hidden'],4,'shared',ck['depth'],ck['max_update'],None).to(device)
                     model.load_state_dict(ck['state_dict'])
@@ -181,6 +178,9 @@ if __name__=='__main__':
     a=p.parse_args()
     if min(a.epochs,a.adapter_epochs,a.iterations,a.hidden,a.depth,a.lr,a.strength,a.max_update)<=0 or a.hidden%4 or not 0<=a.loop_weight<=1:
         p.error('Invalid settings')
+    a.variants=list(dict.fromkeys(a.variants))
+    if a.fm_ce_weight<0:
+        p.error('FM CE weight must be nonnegative')
     if a.loop_run:
         if a.adapter_run and Path(a.adapter_run).resolve()!=Path(a.loop_run).resolve():
             p.error('R1 reuse requires its original matching adapter')
