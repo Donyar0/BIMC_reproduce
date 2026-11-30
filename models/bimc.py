@@ -148,7 +148,7 @@ class BiMC(nn.Module):
     
 
     def build_task_statistics(self, class_names, loader,
-                         class_index, calibrate_novel_vision_proto=False):
+                         class_index, calibrate_novel_vision_proto=False, compute_covariance=True):
         
             
         def shrink_cov(cov, alpha1=1.0, alpha2=0.0):
@@ -183,15 +183,13 @@ class BiMC(nn.Module):
             self.base_vision_prototype = images_proto
 
 
-        cov_images = torch.cov(images_features.T)
-
-        if cls_begin_index == 0:
-            cov_images = shrink_cov(cov_images, alpha1=self.cfg.TRAINER.BiMC.GAMMA_BASE) 
-        else:
-            cov_images = shrink_cov(cov_images, alpha1=self.cfg.TRAINER.BiMC.GAMMA_INC)
-
-        
-        print('finish loading covariance')
+        cov_images = None
+        if compute_covariance:
+            cov_images = torch.cov(images_features.T)
+            alpha = (self.cfg.TRAINER.BiMC.GAMMA_BASE if cls_begin_index == 0
+                     else self.cfg.TRAINER.BiMC.GAMMA_INC)
+            cov_images = shrink_cov(cov_images, alpha1=alpha)
+            print('finish loading covariance')
 
         return {
             'text_proto': F.normalize(self.fused_text_prototype(text_features, description_proto), dim=-1),
