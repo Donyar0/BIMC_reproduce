@@ -60,6 +60,20 @@ def extend_cfg(cfg):
 
     # For methods
     cfg.TRAINER = CN()
+    cfg.TRAINER.MM_FLOW = CN()
+    cfg.TRAINER.MM_FLOW.ENABLED = False
+    cfg.TRAINER.MM_FLOW.MODES = 3
+    cfg.TRAINER.MM_FLOW.NOISE = 1.0
+    cfg.TRAINER.MM_FLOW.ALPHA = 0.8
+    cfg.TRAINER.MM_FLOW.HIDDEN = 256
+    cfg.TRAINER.MM_FLOW.EPOCHS = 20
+    cfg.TRAINER.MM_FLOW.UPDATES = 100
+    cfg.TRAINER.MM_FLOW.BATCH = 64
+    cfg.TRAINER.MM_FLOW.LR = 0.001
+    cfg.TRAINER.MM_FLOW.STEPS = 4
+    cfg.TRAINER.MM_FLOW.SAMPLES = 200
+    cfg.TRAINER.MM_FLOW.COUPLED = True
+    cfg.TRAINER.MM_FLOW.BLEND = 0.5
     cfg.TRAINER.BiMC = CN()
     cfg.TRAINER.BiMC.PREC = ''
     cfg.TRAINER.BiMC.VISION_CALIBRATION = False

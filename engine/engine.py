@@ -7,6 +7,7 @@ from tqdm import tqdm
 from utils.evaluator import AccuracyEvaluator
 from utils.experiment_logger import log_metrics
 from models.bimc import BiMC
+from models.mm_flow import MMFlow
 import numpy as np
 import time
 
@@ -30,6 +31,7 @@ class Runner:
             self.is_distributed = False
             
 
+        self.mm_flow = MMFlow(cfg.TRAINER.MM_FLOW, self.device) if cfg.TRAINER.MM_FLOW.ENABLED else None
         self.acc_list = []
         self.task_acc_list = []
         self.evaluator = AccuracyEvaluator(self.data_manager.class_index_in_task)
@@ -88,8 +90,14 @@ class Runner:
 
             current_state_dict = self.model.build_task_statistics(current_class_name, loader,
                                                              class_index=self.data_manager.class_index_in_task[i], 
-                                                             calibrate_novel_vision_proto=self.cfg.TRAINER.BiMC.VISION_CALIBRATION,)
+                                                             calibrate_novel_vision_proto=self.cfg.TRAINER.BiMC.VISION_CALIBRATION and self.mm_flow is None,)
 
+            if self.mm_flow is not None:
+                current_state_dict = self.mm_flow.process(current_state_dict, base=(i == 0))
+            # Raw historical image features are not required by inference.
+            if self.mm_flow is not None:
+                current_state_dict['images_features'] = current_state_dict['images_features'][:0]
+                current_state_dict['images_targets'] = current_state_dict['images_targets'][:0]
             state_dict_list.append(current_state_dict)            
             merged_state_dict = self.merge_dicts(state_dict_list)
 
