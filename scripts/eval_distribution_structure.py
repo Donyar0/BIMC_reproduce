@@ -24,8 +24,9 @@ from single_flow.distribution_diagnostics import (
     maha_scores,quality,post_guidance)
 
 
-def load(path):
-    return torch.load(path,map_location='cpu',weights_only=True)
+def load(path, trusted=False):
+    # Only opt out of restricted unpickling for locally produced, trusted files.
+    return torch.load(path, map_location='cpu', weights_only=not trusted)
 
 
 def discover(path):
@@ -54,7 +55,7 @@ def run(args):
     clip=runner.model.module if runner.is_distributed else runner.model
     clip.eval().requires_grad_(False)
     device=runner.device
-    ck=load(run/'base_flow.pt')
+    ck=load(run/'base_flow.pt', trusted=args.trusted_checkpoints)
     settings=json.loads((run/'args.json').read_text())
     rng=torch.Generator().manual_seed(cfg.SEED+800)
     drng=torch.Generator().manual_seed(cfg.SEED+901)
@@ -72,7 +73,7 @@ def run(args):
     n=settings['num_generated']
     for task in range(runner.data_manager.num_tasks):
         ids,groups,text=extract_train(runner,clip,task)
-        saved=load(run/f'bank_session{task}.pt')
+        saved=load(run/f'bank_session{task}.pt', trusted=args.trusted_checkpoints)
         offset=len(real_means)
         if ids!=list(range(offset,offset+len(ids))) or saved['class_ids']!=list(range(offset+len(ids))):
             raise ValueError('Class order mismatch')
@@ -234,6 +235,8 @@ def run(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-dir',required=True)
+    p.add_argument('--trusted-checkpoints', action='store_true',
+                   help='Allow unrestricted pickle loading of trusted local checkpoints only')
     p.add_argument('--gpu')
     p.add_argument('--data-root')
     p.add_argument('--shrink',type=float,default=.5)
