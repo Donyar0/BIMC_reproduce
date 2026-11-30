@@ -21,6 +21,9 @@ VARIANTS={
     'V4':('vgap',.99,True),
     'V5':('vgap',.2,True),
     'V6':('mean',.2,True),
+    'V7':('lastmean',.2,True),
+    'V8':('linear',.2,True),
+    'V9':('mlp',.2,True),
 }
 
 
@@ -40,6 +43,7 @@ def run(a):
     cfg.defrost()
     cfg.SEED=a.seed
     cfg.DEVICE.GPU_ID=a.gpu
+    cfg.TRAINER.BiMC.USING_ENSEMBLE=a.ensemble
     cfg.freeze()
     set_seed(a.seed); set_gpu(a.gpu)
     from engine.engine import Runner
@@ -57,6 +61,7 @@ def run(a):
     out.mkdir(parents=True)
     (out/'config.yaml').write_text(cfg.dump())
     (out/'args.json').write_text(json.dumps(vars(a),indent=2))
+    cache_layers=(3,7,11) if any(k in a.variants for k in ('V2','V4','V5','V6')) else ((11,) if 'V7' in a.variants else ())
     states=[]; banks={}; models={}; rows=[]; geometry=[]; checks=[]
     for task in range(dm.num_tasks):
         ids=list(map(int,dm.class_index_in_task[task]))
@@ -66,8 +71,18 @@ def run(a):
         names=np.array(dm.class_names)[ids]
         loader=dm.get_dataloader(task,source='train',mode='test',accumulate_past=False)
         with torch.no_grad():
-            st=model.build_task_statistics(names,loader,class_index=dm.class_index_in_task[task],
-                calibrate_novel_vision_proto=cfg.TRAINER.BiMC.VISION_CALIBRATION)
+            if a.ensemble:
+                st=model.build_task_statistics(names,loader,class_index=dm.class_index_in_task[task],
+                    calibrate_novel_vision_proto=cfg.TRAINER.BiMC.VISION_CALIBRATION)
+            else:
+                t,_=model.inference_text_feature(names,dm.template,start)
+                _,_,dp=model.inference_all_description_feature(names,cfg.DATASET.GPT_PATH,start)
+                z,y,v=model.inference_all_img_feature(loader,start)
+                if task==0:
+                    model.base_vision_prototype=v
+                elif cfg.TRAINER.BiMC.VISION_CALIBRATION:
+                    v=model.soft_calibration(model.base_vision_prototype,v)
+                st=dict(text_features=t,description_proto=dp,images_features=z,images_targets=y,image_proto=v)
             if not torch.equal(st['images_targets'].cpu(),torch.as_tensor(loader.dataset.labels)):
                 raise RuntimeError('Support index alignment failed')
             tokens=class_tokens(names,dm.template,device)
@@ -76,21 +91,21 @@ def run(a):
                 raise RuntimeError('Text tokenization differs from BiMC')
             # Separate generator preserves original NumPy incremental support draws.
             cache=cache_support(clip,loader,ids,a.cache_per_class if task==0 else len(loader.dataset),
-                                a.seed+task,device)
+                                a.seed+task,device,cache_layers)
         if task==0:
             for key in a.variants:
                 mode,gamma,pseudo=VARIANTS[key]
                 m,h=train_variant(clip,cache,st['images_features'],st['images_targets'],
-                    tokens,anchors,a,mode,gamma,pseudo,a.seed,device)
+                    tokens,anchors,a,mode,gamma,pseudo,a.seed,device,cache_layers)
                 models[key]=m
                 save(out/(key+'_train.csv'),h)
                 torch.save(dict(state_dict=m.state_dict(),mode=mode,gamma=gamma,
-                                prototypes=a.prototypes),out/(key+'.pt'))
+                                prototypes=a.prototypes,layers=m.layers,variant=key),out/(key+'.pt'))
         with torch.no_grad():
             native=(1-lam)*st['text_features']+lam*st['description_proto']
-            local={'V0':native,'name':st['text_features']}
+            local={'V0':native,'V0unit':F.normalize(native,dim=-1),'name':st['text_features']}
             for key,m in models.items():
-                local[key]=generate(clip,m,cache,tokens,device).to(native.dtype)
+                local[key]=generate(clip,m,cache,tokens,device,st['images_features'],anchors,cache_layers).to(native.dtype)
                 for i,c in enumerate(ids):
                     t=local[key][i].float()
                     geometry.append(dict(session=task,experiment=key,class_id=c,
@@ -100,34 +115,44 @@ def run(a):
             for key,t in local.items():
                 banks.setdefault(key,[]).append(t)
             del cache
-            states.append(st)
-            merged=runner.merge_dicts(states)
-            v=merged['image_proto']; d=merged['description_features']
-            dy=merged['description_targets'].to(device)
+            if a.ensemble:
+                states.append(st)
+                merged=runner.merge_dicts(states)
+                v=merged['image_proto']; d=merged['description_features']
+                dy=merged['description_targets'].to(device)
+                if sorted(dy.unique().tolist())!=list(range(len(v))):
+                    raise RuntimeError('Description class ordering mismatch')
+            else:
+                states.append(st['image_proto'])
+                v=torch.cat(states)
             nc=len(v)
-            if nc!=start+len(ids) or sorted(dy.unique().tolist())!=list(range(nc)):
+            if nc!=start+len(ids):
                 raise RuntimeError('Class ordering mismatch')
             texts={key:torch.cat(parts) for key,parts in banks.items()}
-            inv=torch.pinverse(merged['cov_image'].float()).to(v.dtype)
+            if a.ensemble:
+                inv=torch.pinverse(merged['cov_image'].float()).to(v.dtype)
             scores={}; targets=[]
             for batch in dm.get_dataloader(task,source='test',mode='test'):
                 images,y=runner.parse_batch(batch)
                 z=F.normalize(model.extract_img_feature(images),dim=-1)
                 targets.append(y.cpu())
-                diff=z[:,None,:]-v[None,:,:]
-                cov=(-(diff@inv*diff).sum(-1)/512).softmax(-1)
-                sim=z@d.T
-                knn=torch.stack([sim[:,dy==c].max(1).values for c in range(nc)],1).softmax(-1)
+                if a.ensemble:
+                    diff=z[:,None,:]-v[None,:,:]
+                    cov=(-(diff@inv*diff).sum(-1)/512).softmax(-1)
+                    sim=z@d.T
+                    knn=torch.stack([sim[:,dy==c].max(1).values for c in range(nc)],1).softmax(-1)
                 def add(key,s):
                     scores.setdefault(key,[]).append(s.float().cpu())
                 for key,t in texts.items():
                     p=F.normalize(beta*t+(1-beta)*v,dim=-1)
                     prob=(z@p.T).softmax(-1)
-                    ens=torch.cat((alpha*prob[:,:nbase]+(1-alpha)*cov[:,:nbase],
-                                  alpha*prob[:,nbase:]+(1-alpha)*knn[:,nbase:]),1)
                     add(key+'_text',z@F.normalize(t,dim=-1).T)
-                    add(key+'_proto',prob); add(key+'_ensemble',ens)
-                    if key=='V0' and len(targets)==1:
+                    add(key+'_proto',prob)
+                    if a.ensemble:
+                        ens=torch.cat((alpha*prob[:,:nbase]+(1-alpha)*cov[:,:nbase],
+                                      alpha*prob[:,nbase:]+(1-alpha)*knn[:,nbase:]),1)
+                        add(key+'_ensemble',ens)
+                    if a.ensemble and key=='V0' and len(targets)==1:
                         orig=model.forward_ours(images,nc,nbase,v,merged['cov_image'],
                             merged['description_proto'],d,merged['description_targets'],
                             merged['text_features'],beta)
@@ -164,6 +189,7 @@ def run(a):
                 print(key,task,m['mean_acc'],flush=True)
             save(out/'metrics.csv',rows); save(out/'geometry.csv',geometry)
             save(out/'baseline_check.csv',checks)
+            torch.save({k:t.cpu() for k,t in texts.items()},out/('prototypes_session%d.pt'%task))
     summary=[]
     for key in dict.fromkeys(r['experiment'] for r in rows):
         rr=[r for r in rows if r['experiment']==key]
@@ -180,10 +206,11 @@ def run(a):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data_cfg',required=True)
-    p.add_argument('--train_cfg',default='configs/trainers/bimc_ensemble.yaml')
+    p.add_argument('--train_cfg',default='configs/trainers/bimc.yaml')
     p.add_argument('--seed',type=int,default=1)
     p.add_argument('--gpu',default='0;')
-    p.add_argument('--variants',nargs='+',choices=list(VARIANTS),default=list(VARIANTS))
+    p.add_argument('--variants',nargs='+',choices=list(VARIANTS),default=['V7','V8','V9'])
+    p.add_argument('--ensemble',action='store_true',help='Optional legacy module-four scoring')
     p.add_argument('--epochs',type=int,default=10)
     p.add_argument('--iterations',type=int,default=30)
     p.add_argument('--way',type=int,default=10)
@@ -194,7 +221,7 @@ if __name__=='__main__':
     p.add_argument('--prototypes',type=int,default=14)
     p.add_argument('--lr',type=float,default=2e-4)
     p.add_argument('--sar',type=float,default=1.)
-    p.add_argument('--output',default='output/bimc_vgap')
+    p.add_argument('--output',default='output/bimc_vgap_simple')
     a=p.parse_args()
     if min(a.epochs,a.iterations,a.way,a.shot,a.rich_shot,a.queries,a.prototypes)<1 or a.way<2 or a.cache_per_class<max(a.shot,a.rich_shot):
         p.error('Invalid episode settings')
