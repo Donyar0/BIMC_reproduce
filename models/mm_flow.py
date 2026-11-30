@@ -99,11 +99,13 @@ class MMFlow:
                     t = r.new_full((len(r),1),k/cfg.STEPS)
                     r = r+self.model(r,t,p.text.expand_as(r),p.visual.expand_as(r),mode)/cfg.STEPS
                 # Keep class identity anchored; no query feature transformation.
-                r = r-r.mean(0)
+                if cfg.RECENTER:
+                    r = r-r.mean(0)
                 z = F.normalize(p.anchor+r,dim=-1)
                 generated.append(z)
             # Preserve real visual prototype as a control against generation error.
             proto = torch.stack([F.normalize(g.mean(0),dim=0) for g in generated])
+            state['generated_features'] = generated
             state['image_proto'] = F.normalize((1-cfg.BLEND)*state['image_proto'].float()
                                               +cfg.BLEND*proto,dim=-1).to(state['image_proto'])
         return state

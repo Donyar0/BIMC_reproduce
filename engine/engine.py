@@ -8,6 +8,7 @@ from utils.evaluator import AccuracyEvaluator
 from utils.experiment_logger import log_metrics
 from models.bimc import BiMC
 from models.mm_flow import MMFlow
+from models.distribution_decision import fuse_descriptions, BalancedRidge
 import numpy as np
 import time
 
@@ -23,7 +24,7 @@ class Runner:
 
         # device
         device_count = torch.cuda.device_count()
-        if device_count > 1:
+        if device_count > 1 and not (cfg.TRAINER.MM_FLOW.ENABLED or cfg.TRAINER.MM_FLOW.DCDF or cfg.TRAINER.MM_FLOW.RIDGE):
             print(f"Multiple GPUs detected (n_gpus={device_count}), use all of them!")
             self.model = nn.DataParallel(self.model)
             self.is_distributed = True
@@ -32,6 +33,7 @@ class Runner:
             
 
         self.mm_flow = MMFlow(cfg.TRAINER.MM_FLOW, self.device) if cfg.TRAINER.MM_FLOW.ENABLED else None
+        self.ridge = BalancedRidge(cfg.TRAINER.MM_FLOW) if cfg.TRAINER.MM_FLOW.RIDGE else None
         self.acc_list = []
         self.task_acc_list = []
         self.evaluator = AccuracyEvaluator(self.data_manager.class_index_in_task)
@@ -90,14 +92,19 @@ class Runner:
 
             current_state_dict = self.model.build_task_statistics(current_class_name, loader,
                                                              class_index=self.data_manager.class_index_in_task[i], 
-                                                             calibrate_novel_vision_proto=self.cfg.TRAINER.BiMC.VISION_CALIBRATION and self.mm_flow is None,)
+                                                             calibrate_novel_vision_proto=self.cfg.TRAINER.BiMC.VISION_CALIBRATION and self.mm_flow is None and self.ridge is None,)
 
+            if self.cfg.TRAINER.MM_FLOW.DCDF:
+                current_state_dict = fuse_descriptions(current_state_dict, self.cfg.TRAINER.MM_FLOW)
             if self.mm_flow is not None:
                 current_state_dict = self.mm_flow.process(current_state_dict, base=(i == 0))
+            if self.ridge is not None:
+                self.ridge.update(current_state_dict, base=(i == 0))
+            current_state_dict.pop('generated_features', None)
             # Raw historical image features are not required by inference.
-            if self.mm_flow is not None:
-                current_state_dict['images_features'] = current_state_dict['images_features'][:0]
-                current_state_dict['images_targets'] = current_state_dict['images_targets'][:0]
+            if self.mm_flow is not None or self.ridge is not None:
+                current_state_dict['images_features'] = current_state_dict['images_features'].new_empty((0, current_state_dict['images_features'].shape[-1]))
+                current_state_dict['images_targets'] = current_state_dict['images_targets'].new_empty((0,))
             state_dict_list.append(current_state_dict)            
             merged_state_dict = self.merge_dicts(state_dict_list)
 
@@ -151,7 +158,11 @@ class Runner:
 
         for i, batch in enumerate(tqdm(test_loader)):
             data, targets = self.parse_batch(batch)
-            logits = self.model.forward_ours(data, num_accumulated_class, num_base_class,
+            if self.ridge is not None:
+                text = F.normalize((text_features.float()+description_proto.float())/2,dim=-1)
+                logits = self.ridge.scores(self.model.extract_img_feature(data),text)
+            else:
+                logits = self.model.forward_ours(data, num_accumulated_class, num_base_class,
                                                    image_proto, 
                                                    cov_image,
                                                    description_proto,
@@ -166,6 +177,17 @@ class Runner:
         all_logits = torch.cat(all_logits, dim=0)
         all_targets = torch.cat(all_targets, dim=0)
 
+        pred = all_logits.argmax(1)
+        base_mask = all_targets < num_base_class
+        novel_mask = ~base_mask
+        def rate(mask, event):
+            return 100.0*(event[mask].float().mean().item()) if mask.any() else None
+        import json
+        bias = dict(task=task_id, base_acc=rate(base_mask,pred==all_targets),
+                    novel_acc=rate(novel_mask,pred==all_targets),
+                    novel_to_base_pct=rate(novel_mask,pred<num_base_class),
+                    base_to_novel_pct=rate(base_mask,pred>=num_base_class))
+        print('BIAS_JSON:'+json.dumps(bias))
         eval_acc = self.evaluator.calc_accuracy(all_logits, all_targets, task_id) 
         print(f"Test acc mean: {eval_acc['mean_acc']}, task-wise acc: {eval_acc['task_acc']}")
         return eval_acc
