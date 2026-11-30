@@ -29,7 +29,7 @@ class UpdateBlock(nn.Module):
 
 
 class LoopClassifier(nn.Module):
-    def __init__(self,dim,hidden=256,heads=4,mode='shared',depth=4,max_update=.2):
+    def __init__(self,dim,hidden=256,heads=4,mode='shared',depth=4,max_update=.2,max_drift=None):
         super().__init__()
         if mode not in ('mlp','single','shared','independent'):
             raise ValueError(mode)
@@ -38,6 +38,9 @@ class LoopClassifier(nn.Module):
         self.mode=mode
         self.depth=depth
         self.max_update=max_update
+        if max_drift is not None and not 0<max_drift<2:
+            raise ValueError('max_drift must be in (0,2)')
+        self.max_drift=max_drift
         # Current classifier, immutable visual/text anchors, sample reliability,
         # historical/new flags. No position embeddings: class order equivariant.
         self.input=nn.Linear(3*dim+4,hidden)
@@ -50,6 +53,7 @@ class LoopClassifier(nn.Module):
     def forward(self,visual,text,counts,is_base,is_current,dispersion,*,steps=None,
                 initial=None,freeze_history=False):
         w=initial_weights(visual,text,counts) if initial is None else initial
+        origin=w
         steps=self.depth if steps is None else steps
         if steps<1 or (self.mode=='independent' and steps>self.depth):
             raise ValueError('Invalid number of steps')
@@ -68,6 +72,13 @@ class LoopClassifier(nn.Module):
             if freeze_history:
                 delta=delta*is_current[:,None]
             w=unit(w+delta)
+            if self.max_drift is not None:
+                # Spherical cap: exact maximum chord distance to original anchor.
+                cos=(w*origin).sum(-1,keepdim=True).clamp(-1,1)
+                tangent=unit(w-cos*origin)
+                bound=1-self.max_drift**2/2
+                capped=bound*origin+math.sqrt(1-bound**2)*tangent
+                w=torch.where(cos<bound,capped,w)
             history.append(w)
         return history
 
@@ -125,9 +136,9 @@ def loss_for(weights,initial,query,labels,is_current,temperature,
 
 def train_classifier(groups,texts,*,mode,depth,deep,epochs,iterations,hidden,heads,
                      shot,old_support,queries,lr,seed,device,temperature=.05,
-                     retention=.2,anchor=.5,text_weight=.5,max_update=.2,min_classes=20):
+                     retention=.2,anchor=.5,text_weight=.5,max_update=.2,min_classes=20,max_drift=None):
     torch.manual_seed(seed)
-    model=LoopClassifier(texts.shape[-1],hidden,heads,mode,depth,max_update).to(device)
+    model=LoopClassifier(texts.shape[-1],hidden,heads,mode,depth,max_update,max_drift).to(device)
     rng=torch.Generator().manual_seed(seed+123)
     optimizer=torch.optim.AdamW(model.parameters(),lr=lr,weight_decay=1e-4)
     history=[]
