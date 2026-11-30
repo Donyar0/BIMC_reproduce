@@ -22,7 +22,7 @@ from single_flow.unified_flow import load_model
 
 
 
-from eval_flow_ablation import load, discover, verify_bank, metrics, write_csv
+from eval_flow_ablation import load, discover, verify_bank, metrics, configurations
 
 def probe(model, z, t):
     h = model.input_proj(z)
@@ -120,9 +120,8 @@ def evaluate(run, args):
         store('loop', len(vs), 0, 0., batch)
         for i, vv in enumerate(vs, 1):
             store('loop', len(vs), i, 0., batch + cfg.FLOW.ALPHA*vv)
-        for horizon, counts in [(float(cfg.FLOW.ALPHA), [8]), (1., [8, 16, 32])]:
+        for family, horizon, counts in [('short', float(cfg.FLOW.ALPHA), [8]), ('full', 1., [8, 16, 32])]:
             for n in counts:
-                family = 'short' if horizon != 1. else 'full'
                 x = batch.clone()
                 store(family, n, 0, 0., x)
                 for i in range(n):
@@ -131,6 +130,9 @@ def evaluate(run, args):
                     store(family, n, i+1, horizon*(i+1)/n, x)
     states = {key: torch.cat(parts) for key, parts in states.items()}
     rows, checks, oracle, samples, speed = [], [], [], [], []
+    output = run / ('dynamics_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
+    output.mkdir()
+    sample_path = output/'sample_best_margin.csv'
     previous = None
     original_metrics = run / 'metrics.json'
     original = json.loads(original_metrics.read_text()) if original_metrics.is_file() else {}
@@ -156,10 +158,9 @@ def evaluate(run, args):
         mask = y < len(expected)
         targets = y[mask]
         query = z[mask].to(device)
-        query_cal = z_cal[mask].to(device)
         if sorted(set(targets.tolist())) != expected:
             raise ValueError(f'Missing test classes at session {task}')
-        real, gen, text = (bank[k].float().to(device) for k in ('real', 'generated', 'text'))
+        text = bank['text'].float().to(device)
 
         visual = query @ bank['prototypes'].float().to(device).T
         raw = query @ text.T
@@ -222,6 +223,12 @@ def evaluate(run, args):
                                     best_margin_step=entries[j][0], best_margin_time=entries[j][1],
                                     best_margin=float(margins_all[j,i]),
                                     correct_any=bool(correct[:,i].any())))
+        with sample_path.open('a', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=list(samples[0]))
+            if task == 0:
+                writer.writeheader()
+            writer.writerows(samples)
+        samples.clear()
         print(f'Session {task}: {len(expected)} classes evaluated', flush=True)
     # Teacher-forced velocity diagnostic: true labels only for offline evaluation.
     target = previous['text'].float()[y]
@@ -237,9 +244,7 @@ def evaluate(run, args):
         for name, group in [('base', y<nbase), ('novel', y>=nbase)]:
             speed.append(dict(time=time, group=name, mse=group_mean(torch.cat(err),group),
                               direction_cosine=group_mean(torch.cat(cosine),group)))
-    output = run / ('dynamics_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
-    output.mkdir()
-    for name, records in [('metrics',rows), ('oracle',oracle), ('sample_best_margin',samples),
+    for name, records in [('metrics',rows), ('oracle',oracle),
                           ('velocity_error',speed)]:
         fields = list(dict.fromkeys(k for r in records for k in r))
         with (output/(name+'.csv')).open('w',newline='',encoding='utf-8') as f:
