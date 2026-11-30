@@ -1,9 +1,9 @@
-"""FM-only shared bidirectional Flow tests (no replay, Cycle, CE, ensemble)."""
+"""FM-only shared forward Flow tests (no replay, Cycle, CE, ensemble)."""
 import unittest
 from unittest.mock import patch
 import torch
 from single_flow.s1_flow import fit
-from single_flow.unified_flow import build_bank, classify_bidirectional, load_model, real_means
+from single_flow.unified_flow import build_bank, classify_forward, load_model, real_means
 
 
 class UnifiedFlowTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class UnifiedFlowTests(unittest.TestCase):
                      visual_prototypes=eye, image_features=eye,
                      image_labels=torch.arange(3))
         checkpoint = fit(cache, epochs=2, batch_size=3, blocks=1,
-                         hidden=8, target='sample', seed=1)
+                         hidden=8, target='sample', seed=1, direction='visual_to_text')
         self.assertEqual(len(checkpoint['loss_history']), 2)
         self.assertTrue(all(torch.isfinite(torch.tensor(checkpoint['loss_history']))))
         self.assertEqual(checkpoint['training']['target'], 'sample')
@@ -26,13 +26,12 @@ class UnifiedFlowTests(unittest.TestCase):
         model = load_model(checkpoint, 'cpu').eval()
         memory = dict(class_ids=[0, 1, 2], text=eye,
                       real=real_means(cache), encoder_id='synthetic')
-        bank = build_bank(checkpoint, memory, steps=2, num_base=3,
-                          beta_base=0, beta_inc=0, device='cpu')
-        self.assertTrue(torch.allclose(bank['prototypes'], eye))
-        predictions, scores = classify_bidirectional(model, eye, bank, alpha=0, gamma=1)
+        bank = build_bank(checkpoint, memory)
+        self.assertTrue(torch.allclose(bank['real'], eye))
+        predictions, scores = classify_forward(model, eye, bank, alpha=0, gamma=1)
         self.assertEqual(predictions.tolist(), [0, 1, 2])
         self.assertTrue(torch.allclose(scores, eye))
-        predictions, scores = classify_bidirectional(
+        predictions, scores = classify_forward(
             model, eye, bank, alpha=0.15, gamma=0.5)
         self.assertEqual(tuple(scores.shape), (3, 3))
         self.assertTrue(torch.isfinite(scores).all())
@@ -56,20 +55,16 @@ class UnifiedFlowTests(unittest.TestCase):
                      real=eye[2:], encoder_id='synthetic')
         velocity = Velocity([.1, 0., 0.])
         with patch('single_flow.unified_flow.load_model', return_value=velocity):
-            base = build_bank(checkpoint, first, steps=2, num_base=2,
-                              beta_base=.2, beta_inc=.5, device='cpu')
-            merged = build_bank(checkpoint, novel, steps=2, num_base=0,
-                                beta_base=.2, beta_inc=.5, device='cpu',
-                                previous_bank=base)
+            base = build_bank(checkpoint, first)
+            merged = build_bank(checkpoint, novel, previous_bank=base)
         self.assertEqual(merged['class_ids'], [0, 1, 2])
         self.assertTrue(torch.equal(
-            merged['prototypes'][:2], base['prototypes']))
-        self.assertEqual(velocity.batch_sizes, [2, 2, 1, 1])
+            merged['real'][:2], base['real']))
+        self.assertEqual(velocity.batch_sizes, [])
+        self.assertNotIn('generated', merged)
         with patch('single_flow.unified_flow.load_model', return_value=velocity):
             with self.assertRaises(ValueError):
-                build_bank(checkpoint, novel, steps=2, num_base=0,
-                           beta_base=.2, beta_inc=.5, device='cpu',
-                           previous_bank=merged)
+                build_bank(checkpoint, novel, previous_bank=merged)
 
     def test_base_training_rejects_incremental_and_test_features(self):
         eye = torch.eye(3)
