@@ -2,7 +2,7 @@
 import unittest
 import torch
 from torch import nn
-from models.vgap import ClassVGAP
+from models.vgap import ClassVGAP, GlobalVisualResidual
 
 
 class FakeCLIP(nn.Module):
@@ -36,6 +36,34 @@ class TestVGAP(unittest.TestCase):
         t[:,0].sum().backward()
         self.assertTrue(all(x.grad is not None for x in model.pool.parameters()))
         self.assertTrue(all(x.grad is None for x in clip.parameters()))
+
+    def test_last_layer(self):
+        clip=FakeCLIP().requires_grad_(False)
+        tokens=torch.tensor([[1,2,3,4,5,6,99,0],[1,2,3,4,5,7,99,0]])
+        model=ClassVGAP(clip,mode='mean',gamma=.2,layers=(11,))
+        p=model.pool_images([torch.randn(2,20,24)])
+        self.assertEqual(len(p),1)
+        self.assertEqual(p[0].shape,(2,1,24))
+        t=model(clip,tokens,p)
+        self.assertEqual(t.shape,(2,12))
+        t[:,0].sum().backward()
+        self.assertIsNotNone(model.attn[0].out_proj.weight.grad)
+
+    def test_global_residual(self):
+        a=torch.nn.functional.normalize(torch.randn(5,512),dim=-1)
+        v=torch.randn_like(a)
+        for mode in ('linear','mlp'):
+            model=GlobalVisualResidual(512,mode,.2)
+            t=model(a,v)
+            self.assertTrue(torch.allclose(t,a,atol=1e-6))
+            t[:,0].sum().backward()
+            last=model.net if mode=='linear' else model.net[-1]
+            self.assertIsNotNone(last.weight.grad)
+            with torch.no_grad():
+                last.weight.normal_()
+                t=model(a,v)
+                self.assertTrue(torch.allclose(t.norm(dim=-1),torch.ones(5),atol=1e-6))
+                self.assertTrue(((t*a).sum(-1)>.97).all())
 
     def test_zero_injection(self):
         clip=FakeCLIP().requires_grad_(False)
