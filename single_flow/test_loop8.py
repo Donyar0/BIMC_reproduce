@@ -3,7 +3,7 @@ from unittest.mock import patch
 import torch
 from single_flow.fm import DeepFlowMatchingNet
 from single_flow.s1_flow import fit
-from single_flow.unified_flow import build_bank, classify_bidirectional, load_model
+from single_flow.unified_flow import build_bank, classify_forward, load_model
 
 class LoopTests(unittest.TestCase):
     def test_shared_depth(self):
@@ -28,10 +28,10 @@ class LoopTests(unittest.TestCase):
         model = Velocity()
         memory = dict(class_ids=[0], text=text, real=image, encoder_id='test')
         with patch('single_flow.unified_flow.load_model', return_value=model):
-            bank = build_bank(dict(encoder_id='test', direction='visual_to_text'), memory,
-                              steps=8, num_base=1, beta_base=1, beta_inc=1, device='cpu')
-        torch.testing.assert_close(bank['generated'], image)
-        _, scores = classify_bidirectional(model, image, bank, alpha=1, gamma=0)
+            bank = build_bank(dict(encoder_id='test', direction='visual_to_text'), memory)
+        torch.testing.assert_close(bank['real'], image)
+        self.assertNotIn('generated', bank)
+        _, scores = classify_forward(model, image, bank, alpha=1, gamma=0)
         torch.testing.assert_close(scores, torch.ones(1,1))
 
     def test_train_reload(self):
