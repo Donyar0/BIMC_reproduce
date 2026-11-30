@@ -1,4 +1,4 @@
-"""No-training A-G diagnosis for a saved unified-flow experiment.
+"""No-training forward-only diagnosis for a saved unified-flow experiment.
 
 Pass a run directory or its parent. The latest complete run is selected
 unless --all-runs is supplied. All results are percentages.
@@ -50,15 +50,13 @@ def discover(path, all_runs):
 
 
 def configurations(flow):
-    a, b, n, g = flow.ALPHA, flow.BETA_BASE, flow.BETA_INC, flow.GAMMA
+    a, g = flow.ALPHA, flow.GAMMA
     return [
         ('A_raw_text', 0., 0., 0., 0.),
         ('B_flow_text', a, 0., 0., 0.),
         ('C_real_visual', 0., 0., 0., 1.),
-        ('D_generated_visual', 0., 1., 1., 1.),
-        ('E_fused_visual', 0., b, n, 1.),
-        ('F_no_reverse', a, 0., 0., g),
-        ('G_full', a, b, n, g),
+        ('D_raw_fusion', 0., 0., 0., g),
+        ('E_forward_fusion', a, 0., 0., g),
     ]
 
 
@@ -68,7 +66,7 @@ def verify_bank(bank, checkpoint, expected, previous, dimension):
     if bank['encoder_id'] != checkpoint['encoder_id']:
         raise ValueError('Checkpoint/bank encoder mismatch')
     report = {}
-    for name in ('real', 'generated', 'text', 'prototypes'):
+    for name in ('real', 'text'):
         x = bank[name].float()
         if x.shape != (len(expected), dimension) or not torch.isfinite(x).all():
             raise ValueError(f'Invalid {name} prototype shape or nonfinite values')
@@ -172,12 +170,13 @@ def evaluate(run, args):
 
     # Query calibration is identical for every session because FM is frozen.
     calibrated = []
-    forward = checkpoint.get('direction', 'text_to_visual') == 'visual_to_text'
+    if checkpoint.get('direction') != 'visual_to_text':
+        raise ValueError('Expected a visual_to_text checkpoint')
     for batch in z.split(cfg.DATALOADER.TEST.BATCH_SIZE):
         batch = batch.to(device)
-        t = torch.full((len(batch), 1), 0. if forward else 1., device=device)
+        t = torch.full((len(batch), 1), 0., device=device)
         update = model(batch, t)
-        value = F.normalize(batch + (1 if forward else -1)*cfg.FLOW.ALPHA*update, dim=-1)
+        value = F.normalize(batch + cfg.FLOW.ALPHA*update, dim=-1)
         if not torch.isfinite(value).all():
             raise ValueError('Nonfinite calibrated query features')
         calibrated.append(value.cpu())
@@ -211,13 +210,11 @@ def evaluate(run, args):
         query_cal = z_cal[mask].to(device)
         if sorted(set(targets.tolist())) != expected:
             raise ValueError(f'Missing test classes at session {task}')
-        real, gen, text = (bank[k].float().to(device) for k in ('real', 'generated', 'text'))
+        real, text = (bank[k].float().to(device) for k in ('real', 'text'))
         raw_text = query @ text.T
         flow_text = query_cal @ text.T
         for name, alpha, beta_base, beta_inc, gamma in cases:
-            beta = torch.full((len(expected), 1), beta_inc, device=device)
-            beta[:nbase] = beta_base
-            visual = F.normalize((1-beta)*real + beta*gen, dim=-1)
+            visual = real
             semantic = raw_text if alpha == 0 else flow_text
             logits = (gamma*(query @ visual.T) + (1-gamma)*semantic).cpu()
             if not torch.isfinite(logits).all():
@@ -229,13 +226,13 @@ def evaluate(run, args):
             print(f'{name} session={task} all={row["mean_acc"]:.2f} '
                   f'base={row["base_avg_acc"]:.2f} novel={row["inc_avg_acc"]:.2f} '
                   f'novel_to_base={row["novel_to_base_pct"]}', flush=True)
-            if name == 'G_full' and task in original_rows:
+            if name == 'E_forward_fusion' and original.get('method') == 'unified_flow_forward_only' and task in original_rows:
                 ref = original_rows[task]['mean_acc']
                 delta = round(row['mean_acc'] - ref, 4)
                 checks[-1].update(saved_full_acc=ref, reproduced_full_acc=row['mean_acc'],
                                   full_acc_delta=delta)
                 if abs(delta) > .1:
-                    print(f'WARNING: G_full differs from saved result by {delta} pp', flush=True)
+                    print(f'WARNING: E_forward_fusion differs from saved result by {delta} pp', flush=True)
 
     summary = []
     for name, *_ in cases:
