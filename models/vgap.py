@@ -75,3 +75,29 @@ class ClassVGAP(nn.Module):
                 counter+=1
         h=clip.ln_final(x[eot,ids]).to(clip.dtype)
         return F.normalize((h@clip.text_projection).float(),dim=-1)
+
+
+class GlobalVisualResidual(nn.Module):
+    """V8/V9: final projected visual centroid -> bounded text residual.
+    No patch tokens, learned prompt or text transformer update.
+    """
+    def __init__(self,dim,mode='linear',gamma=.2):
+        super().__init__()
+        if mode not in ('linear','mlp'):
+            raise ValueError(mode)
+        self.mode=mode
+        self.gamma=gamma
+        self.layers=()
+        self.net=nn.Linear(dim,dim) if mode=='linear' else nn.Sequential(
+            nn.Linear(dim,256),nn.GELU(),nn.Linear(256,dim))
+        last=self.net if mode=='linear' else self.net[-1]
+        nn.init.zeros_(last.weight)
+        nn.init.zeros_(last.bias)
+
+    def forward(self,anchors,visual):
+        t=F.normalize(anchors.float(),dim=-1)
+        v=F.normalize(visual.float(),dim=-1)
+        delta=self.net(v)
+        # Bound displacement without removing the residual's direction.
+        delta=delta/delta.norm(dim=-1,keepdim=True).clamp_min(1.)
+        return F.normalize(t+self.gamma*delta,dim=-1)
