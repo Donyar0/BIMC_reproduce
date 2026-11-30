@@ -67,8 +67,8 @@ def run(a):
             namesbank.append(t); anchorbank.append(unit(native))
             allnames=torch.cat(namesbank); allanchors=torch.cat(anchorbank)
             allv=torch.cat(visual)
-            local={'baseline':native,'name':t}
-        specs={'C1':(False,False),'C2':(True,False),'C3':(True,True)}
+            local={'baseline':native,'baselineunit':unit(native),'name':t}
+        specs={'C1':(False,False),'C2':(True,False),'C3':(True,True),'C4':(False,True)}
         for key,(context,hard) in specs.items():
             if task==0:
                 m,h=train_sibling(z,y,allanchors,allnames,a,context,hard,a.seed)
@@ -152,4 +152,7 @@ if __name__=='__main__':
     p.add_argument('--anchor-weight',type=float,default=1.)
     p.add_argument('--sibling-weight',type=float,default=.2)
     p.add_argument('--output',default='output/bimc_sibling')
-    run(p.parse_args())
+    a=p.parse_args()
+    if min(a.epochs,a.iterations,a.shot,a.queries,a.neighbors)<1 or a.way<2 or not 0<a.strength<=1:
+        p.error('Invalid episode settings')
+    run(a)
