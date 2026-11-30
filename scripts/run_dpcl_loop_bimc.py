@@ -189,6 +189,8 @@ def run(a):
     chosen={}; validation_rows=[]
     reuse=Path(a.reuse_run) if a.reuse_run else None
     if reuse:
+        if not (reuse/'config.yaml').is_file():
+            raise ValueError('Reuse requires the original server run directory with config.yaml and model checkpoints')
         from yacs.config import CfgNode
         old=CfgNode.load_cfg((reuse/'config.yaml').read_text())
         for key in ('DATASET','MODEL','SEED','TRAINER'):
@@ -199,7 +201,7 @@ def run(a):
         if a.strength_grid:
             raise ValueError('Strength grid requires retraining')
     variants=[(m,m,a.strength) for m in a.adapter_modes]
-    variants += [('dynamic_s'+str(x).replace('.','p'),'dynamic',x) for x in a.strength_grid if x!=a.strength]
+    variants += [('dynamic_s'+str(x).replace('.','p'),'dynamic',x) for x in dict.fromkeys(a.strength_grid) if x!=a.strength or 'dynamic' not in a.adapter_modes]
     virtuals={}; loops={}; states={}; rows=[]; drifts=[]
     text_rows=[]; desc_rows=[]; dy_rows=[]
     for task in range(runner.data_manager.num_tasks):
@@ -245,7 +247,7 @@ def run(a):
         for mode,adapter in adapters.items():
             g=[transform(adapter,x,device) for x in groups]
             q=transform(adapter,z,device)
-            if task==0 and not a.no_loop and mode in ('raw','dynamic'):
+            if task==0 and not a.no_loop and (mode in ('raw','dynamic') or (a.loop_all_strengths and mode.startswith('dynamic_s'))):
                 for stable in (False,True):
                     name=mode+('_stable' if stable else '_loop')
                     if reuse:
@@ -340,6 +342,7 @@ if __name__=='__main__':
     p.add_argument('--gpu')
     p.add_argument('--adapter-modes',nargs='*',choices=['global','proto','fixed','dynamic'],default=['global','proto','fixed','dynamic'])
     p.add_argument('--no-loop',action='store_true')
+    p.add_argument('--loop-all-strengths',action='store_true')
     p.add_argument('--reuse-run')
     p.add_argument('--trusted-checkpoints',action='store_true')
     p.add_argument('--class-aware',action='store_true')
