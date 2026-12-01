@@ -50,7 +50,7 @@ class BiMC(nn.Module):
         self.vision_proto = None
         # Base-session supervised text calibration; optional per-session 5-shot updates.
         mode = cfg.TRAINER.BiMC.VDT_MODE
-        if mode not in ("linear", "loop", "original"):
+        if mode not in ("linear", "loop", "original", "endpoint"):
             raise ValueError("VDT_MODE must be 'linear' or 'original'")
         self.text_adapter = None
         self.text_adapter_trained = False
@@ -609,7 +609,7 @@ class BiMC(nn.Module):
                                   gpt_path=self.cfg.DATASET.GPT_PATH,
                                   cls_begin_index=cls_begin_index)
         
-        if self.cfg.TRAINER.BiMC.VDT_MODE == "original":
+        if self.cfg.TRAINER.BiMC.VDT_MODE in ("original", "endpoint"):
             # Avoid extra VDT encoding for the genuine original-BiMC control.
             vdt_features = description_features.new_empty((0, description_features.size(-1)))
             vdt_targets = description_targets.new_empty((0,))

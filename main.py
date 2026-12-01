@@ -69,6 +69,20 @@ def extend_cfg(cfg):
     cfg.TRAINER.BiMC.TEXT_CALIBRATION = False
     cfg.TRAINER.BiMC.LAMBDA_T = 0.0
     cfg.TRAINER.BiMC.VDT_MODE = 'linear'
+    cfg.TRAINER.BiMC.ENDPOINT_MODE = 'off'
+    cfg.TRAINER.BiMC.ENDPOINT_BIDIR = False
+    cfg.TRAINER.BiMC.ENDPOINT_BASE_EPOCHS = 20
+    cfg.TRAINER.BiMC.ENDPOINT_INC_EPOCHS = 20
+    cfg.TRAINER.BiMC.ENDPOINT_EPISODES = 10
+    cfg.TRAINER.BiMC.ENDPOINT_SHOTS = 5
+    cfg.TRAINER.BiMC.ENDPOINT_MIX = 0.3
+    cfg.TRAINER.BiMC.ENDPOINT_LR = 0.001
+    cfg.TRAINER.BiMC.ENDPOINT_ANCHOR = 1.0
+    cfg.TRAINER.BiMC.ENDPOINT_PROBES = 32
+    cfg.TRAINER.BiMC.ENDPOINT_MARGIN = 0.1
+    cfg.TRAINER.BiMC.ENDPOINT_FWD = 5.0
+    cfg.TRAINER.BiMC.ENDPOINT_REV = 5.0
+    cfg.TRAINER.BiMC.ENDPOINT_EXPORT = ''
     cfg.TRAINER.BiMC.VDT_LOOP_HIDDEN = 128
     cfg.TRAINER.BiMC.VDT_LOOP_HEADS = 4
     cfg.TRAINER.BiMC.VDT_LOOP_STEPS = 4
@@ -173,6 +187,12 @@ def main():
         "seed": cfg.SEED,
         "dataset": cfg.DATASET.NAME,
         "vdt_mode": cfg.TRAINER.BiMC.VDT_MODE,
+        "endpoint_mode": cfg.TRAINER.BiMC.ENDPOINT_MODE,
+        "endpoint_bidir": cfg.TRAINER.BiMC.ENDPOINT_BIDIR,
+        "endpoint_margin": cfg.TRAINER.BiMC.ENDPOINT_MARGIN,
+        "endpoint_fwd": cfg.TRAINER.BiMC.ENDPOINT_FWD,
+        "endpoint_rev": cfg.TRAINER.BiMC.ENDPOINT_REV,
+        "endpoint_probes": cfg.TRAINER.BiMC.ENDPOINT_PROBES,
         "vdt_loop_steps": cfg.TRAINER.BiMC.VDT_LOOP_STEPS,
         "vdt_inc_strategy": cfg.TRAINER.BiMC.VDT_INC_STRATEGY,
         "vdt_inc_rank": cfg.TRAINER.BiMC.VDT_INC_RANK,

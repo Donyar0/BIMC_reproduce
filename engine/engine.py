@@ -8,6 +8,8 @@ from utils.evaluator import AccuracyEvaluator
 from utils.finegrained_diagnostics import summarize_class_confusions
 from utils.experiment_logger import log_metrics
 from models.bimc import BiMC
+from models.endpoint_calibration import EndpointCalibrator
+from pathlib import Path
 import numpy as np
 import time
 import json
@@ -32,6 +34,10 @@ class Runner:
             self.is_distributed = False
             
 
+        self.endpoint = (EndpointCalibrator(cfg.TRAINER.BiMC,cfg.DATASET.BETA,cfg.SEED)
+                         if cfg.TRAINER.BiMC.ENDPOINT_MODE != 'off' else None)
+        if self.endpoint is not None and (cfg.TRAINER.BiMC.VDT_MODE != 'endpoint' or cfg.TRAINER.BiMC.VDT_USE_VISUAL_ADAPTER):
+            raise ValueError('Endpoint mode requires VDT_MODE=endpoint and no visual attention adapter')
         self.acc_list = []
         self.task_acc_list = []
         self.bias_history = []
@@ -100,6 +106,7 @@ class Runner:
                 # aggregation; otherwise preserve the original mean path.
                 calibrate_novel_vision_proto=(
                     self.cfg.TRAINER.BiMC.VISION_CALIBRATION and not use_visual
+                    and self.cfg.TRAINER.BiMC.ENDPOINT_MODE != 'visual'
                 ),
             )
 
@@ -141,6 +148,19 @@ class Runner:
                     raise ValueError("Unexpected class IDs for linear text prototypes")
                 merged_state_dict['text_features'] = adapted_text
 
+            if self.endpoint is not None:
+                self.endpoint.update(current_state_dict,merged_state_dict,core_model,i)
+                merged_state_dict["image_proto"]=torch.cat([s["image_proto"] for s in state_dict_list])
+                merged_state_dict["text_features"]=torch.cat([s["text_features"] for s in state_dict_list])
+                export=self.cfg.TRAINER.BiMC.ENDPOINT_EXPORT
+                if export:
+                    folder=Path(export)
+                    folder.mkdir(parents=True,exist_ok=True)
+                    torch.save({"session":i,"class_ids":torch.arange(len(self.endpoint.means)),
+                                "visual_proto":F.normalize(self.endpoint.visual_bank,dim=-1).cpu(),
+                                "text_proto":F.normalize(self.endpoint.text_bank,dim=-1).cpu(),
+                                "visual_mean":self.endpoint.means.cpu(),"visual_diag_var":self.endpoint.vars.cpu()},
+                               folder/("session_%02d.pt"%i))
             # Inference needs only prototypes, covariance and text.
             for key in ("images_features", "images_targets"):
                 x = current_state_dict[key]
