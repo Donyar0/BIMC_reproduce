@@ -71,6 +71,12 @@ def extend_cfg(cfg):
     cfg.TRAINER.BiMC.GAMMA_INC = -1.0
     cfg.TRAINER.BiMC.USING_ENSEMBLE = False
 
+    # One independent replacement switch per module. Original is the default.
+    cfg.MODULAR = CN()
+    cfg.MODULAR.M2 = 'original'
+    cfg.MODULAR.HMA_VIEWS = 'full'
+    cfg.MODULAR.OUTPUT_DIR = ''
+
 
 
     
@@ -85,6 +91,10 @@ def setup_cfg(dataset_cfg_file, method_cfg_file):
     # 2. From the method config file
     cfg.merge_from_file(method_cfg_file)
 
+    if cfg.MODULAR.M2 not in ('original', 'hma'):
+        raise ValueError('MODULAR.M2 must be original or hma')
+    if cfg.MODULAR.HMA_VIEWS not in ('full', 'light'):
+        raise ValueError('MODULAR.HMA_VIEWS must be full or light')
     cfg.freeze()
     return cfg
 
