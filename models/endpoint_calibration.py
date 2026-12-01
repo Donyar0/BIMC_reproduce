@@ -124,6 +124,8 @@ class EndpointCalibrator:
     def update(self,state,merged,core,session):
         c=self.cfg
         mode=c.ENDPOINT_MODE
+        if mode not in ("visual","text") or c.ENDPOINT_PROBES<1 or not 0<=c.ENDPOINT_MIX<=1:
+            raise ValueError("Invalid endpoint settings")
         x=norm(state["images_features"])
         y=state["images_targets"].long()
         ids=torch.as_tensor(state["class_index"],device=y.device,dtype=torch.long)
@@ -140,7 +142,6 @@ class EndpointCalibrator:
             self.base_var=var.mean(0)
         sums=x.new_zeros(n,x.shape[-1])
         sums.index_add_(0,y-start,x)
-        counts=torch.bincount(y-start,minlength=n)
         loo=norm(sums[y-start]-x)
         if mode=="visual":
             if session==0:
@@ -158,9 +159,9 @@ class EndpointCalibrator:
             v0=state["image_proto"].float()
             if session and c.VISION_CALIBRATION:
                 loo=core.soft_calibration(core.base_vision_prototype.to(loo),loo)
-        # Preserve magnitude of the original full and leave-one-out mean in base session.
+        # Original BiMC normalizes every visual prototype, including the base.
         if session==0:
-            loo=(sums[y-start]-x)/(counts[y-start,None]-1)
+            loo=norm(sums[y-start]-x)
         old_t=t0.new_empty(0,t0.shape[1]) if session==0 else self.text_bank
         old_v=v0.new_empty(0,v0.shape[1]) if session==0 else self.visual_bank
         if session and c.ENDPOINT_BIDIR:
@@ -204,6 +205,9 @@ class EndpointCalibrator:
             updated=norm(initial+delta.detach())*length
         v=updated if mode=="visual" else v0
         t=t0 if mode=="visual" else updated
+        # Store exactly the precision used by inference, then promote for optimization.
+        v=v.to(state["image_proto"]).float()
+        t=t.to(state["text_features"]).float()
         self.visual_bank=torch.cat((old_v,v.detach()))
         self.text_bank=torch.cat((old_t,t.detach()))
         self.means=mu if session==0 else torch.cat((self.means,mu))
