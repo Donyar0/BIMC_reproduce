@@ -73,6 +73,36 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def span_basis(x):
+    """Uncentered SVD, ordered by singular value."""
+    _, s, vh = torch.linalg.svd(x.float(), full_matrices=False)
+    rank = int((s > s.max()*1e-6).sum())
+    return vh[:rank].T.contiguous()
+
+
+def base_pca_basis(x):
+    """Centered PCA directions fitted only to base training features."""
+    x = x.float()
+    x = x-x.mean(0,keepdim=True)
+    _, e = torch.linalg.eigh(x.T@x)
+    return e.flip(1).contiguous()
+
+
+def projected_scores(z,v,q):
+    # Coordinates in an orthonormal basis preserve projected cosine exactly.
+    return unit(z@q)@unit(v@q).T
+
+
+def random_bases(d, repeats, seed, device):
+    bases = []
+    for i in range(repeats):
+        gen = torch.Generator(device="cpu").manual_seed(seed+1009*i)
+        a = torch.randn(d,d,generator=gen)
+        q,_ = torch.linalg.qr(a)
+        bases.append(q.to(device))
+    return bases
+
+
 def self_test():
     torch.manual_seed(7)
     t, v, z = unit(torch.randn(6, 12)), unit(torch.randn(6, 12)), unit(torch.randn(20, 12))
@@ -86,7 +116,15 @@ def self_test():
     stats = gap_stats(t[:3], v[:3], g)
     assert abs(stats["fixed_base_cross_term"]) < 1e-5
     assert 0 <= stats["own_mean_energy_ratio"] <= 1.000001
-    print("Synthetic decomposition checks passed.")
+    q = span_basis(t)
+    torch.testing.assert_close(q.T@q,torch.eye(q.shape[1]),atol=1e-5,rtol=1e-5)
+    torch.testing.assert_close(projected_scores(z,v,q),unit((z@q)@q.T)@unit((v@q)@q.T).T,atol=1e-5,rtol=1e-5)
+    pca = base_pca_basis(z)
+    torch.testing.assert_close(pca.T@pca,torch.eye(12),atol=1e-5,rtol=1e-5)
+    random_q = random_bases(12,2,7,z.device)
+    torch.testing.assert_close(random_q[0].T@random_q[0],torch.eye(12),atol=1e-5,rtol=1e-5)
+    torch.testing.assert_close(projected_scores(z,v,random_q[0]),z@v.T,atol=1e-5,rtol=1e-5)
+    print("Synthetic decomposition and subspace checks passed.")
 
 
 @torch.no_grad()
@@ -104,8 +142,13 @@ def run(args):
     dm = DatasetManager(cfg)
     model = BiMC(cfg, dm.template, cfg.DEVICE.DEVICE_NAME).eval()
     suites = set(args.suite.split(","))
-    if not suites <= {"alignment", "residual", "query"} or not suites:
-        raise ValueError("suite must be a comma-separated subset of alignment,residual,query")
+    if "all" in suites:
+        suites = {"alignment","residual","query","subspace","normalization"}
+    if not suites <= {"alignment","residual","query","subspace","normalization"} or not suites:
+        raise ValueError("suite must be alignment,residual,query,subspace,normalization or all")
+    ranks = sorted(set(int(x) for x in args.ranks.split(",")))
+    if min(ranks) < 1 or args.random_repeats < 1:
+        raise ValueError("ranks and random_repeats must be positive")
     grid = sorted(set(float(x) for x in args.grid.split(",")) | {0., 1.})
     if any(not 0 <= x <= 1 for x in grid):
         raise ValueError("grid values must be in [0,1]")
@@ -120,6 +163,8 @@ def run(args):
     rows, gaps, classes = [], [], []
     ts, vs = [], []
     g = None
+    q_base = pca_base = rand = None
+    subspace_rows, norm_rows = [], []
 
     for session, ids in enumerate(dm.class_index_in_task):
         ids = np.asarray(ids)
@@ -138,6 +183,10 @@ def run(args):
         v_new = st["image_proto"].float()
         ts.append(t_new)
         vs.append(v_new)
+        if session == 0 and "subspace" in suites:
+            q_base = span_basis(t_new)
+            pca_base = base_pca_basis(st["images_features"])
+            rand = random_bases(t_new.shape[1],args.random_repeats,seed+17381,t_new.device)
         del st, support
         t, v = torch.cat(ts), torch.cat(vs)
         if g is None:
@@ -170,7 +219,7 @@ def run(args):
                             "residual_l2":float(r[c].norm()),
                             "text_visual_cos":float((unit(t[c])*unit(v[c])).sum())})
 
-        def record(name, p, score, a=None, b=None, metric="cosine"):
+        def record(name, p, score, a=None, b=None, metric="cosine", extra=None):
             pred = score.argmax(-1)
             if score.shape[1] > 1:
                 target_score = score.gather(1,y[:,None]).squeeze(1)
@@ -192,7 +241,10 @@ def run(args):
                    "corrected_vs_bimc":int(((pred==y)&(ref!=y)).sum()),
                    "broken_vs_bimc":int(((pred!=y)&(ref==y)).sum()),
                    **rates(pred,y,base,current)}
+            if extra is not None:
+                row.update(extra)
             rows.append(row)
+            return row
 
         def eval_p(name, p, a=None, b=None):
             record(name,p,z @ unit(p).T,a,b)
@@ -239,8 +291,70 @@ def run(args):
         if "query" in suites:
             record("bimc_query_flip_mean",full,z_aug@unit(full).T,metric="cosine")
 
+        if "subspace" in suites:
+            # M4/M5/M6/M7: same queries and prototypes, identical projected rank.
+            q_seen = span_basis(t)
+            q_vis = span_basis(v)
+            seen_rank, base_rank = q_seen.shape[1], q_base.shape[1]
+            def sub_eval(name,q,k,rep=None):
+                basis=q[:,:k]
+                score=projected_scores(z,v,basis)
+                row=record(name,None,score,metric="projected_cosine",
+                           extra={"rank":k,"repeat":rep,"seen_rank":seen_rank,"base_rank":base_rank})
+                subspace_rows.append(row)
+            # All controls are matched to the actual dynamic text span rank.
+            # Fixed-base text comparisons at equal rank isolate basis from dimensionality.
+            sweep=sorted(set([k for k in ranks if k<=seen_rank]+[seen_rank,min(base_rank,seen_rank)]))
+            for k in sweep:
+                sub_eval("m6_text_seen",q_seen,k)
+                sub_eval("m5_pca_base_support",pca_base,k)
+                if k<=q_vis.shape[1]:
+                    sub_eval("m5_visual_seen_prototypes",q_vis,k)
+                if k<=base_rank:
+                    sub_eval("m7_text_frozen_base",q_base,k)
+                for rep,q in enumerate(rand):
+                    sub_eval("m4_random",q,k,rep)
+            # Explicit full-rank endpoints for the two temporal policies.
+            sub_eval("m7_seen_full",q_seen,seen_rank)
+            sub_eval("m7_frozen_full",q_base,base_rank)
+            # Optional projected BiMC classifier: same text subspace, fused prototypes.
+            for k in sweep:
+                row=record("m6_bimc_projected",None,projected_scores(z,full,q_seen[:,:k]),
+                           metric="projected_cosine",extra={"rank":k,"seen_rank":seen_rank,"base_rank":base_rank})
+                subspace_rows.append(row)
+
+        if "normalization" in suites:
+            # M8: vary shared shift while fixing class-specific shift.
+            # Raw dot ranks are invariant to a; cosine changes only via classwise norms.
+            for b in sorted({0.,w,1.}):
+                p0=classifier(t,g,r,0.,b)
+                n0=p0.norm(dim=-1).clamp_min(1e-12)
+                raw0=z@p0.T
+                pred0=raw0.argmax(-1)
+                cos0=(z@unit(p0).T).argmax(-1)
+                for a in sorted(set(grid)|{w}):
+                    p=classifier(t,g,r,a,b)
+                    n=p.norm(dim=-1).clamp_min(1e-12)
+                    raw=z@p.T
+                    cosine=raw/n[None,:]
+                    # Same numerator as cosine, but one global denominator for all classes.
+                    common=raw/n.mean()
+                    torch.testing.assert_close(raw-raw0,(a*(z@g.T)).expand_as(raw),atol=3e-6,rtol=1e-4)
+                    for name,score in [("m8_cosine",cosine),("m8_dot",raw),
+                                       ("m8_common_norm",common),("m8_fixed_class_norm",raw/n0[None,:])]:
+                        row=record(name,p,score,a,b,metric=name.removeprefix("m8_"),
+                                   extra={"prototype_norm_mean":float(n.mean()),
+                                          "prototype_norm_std":float(n.std(unbiased=False)),
+                                          "prototype_norm_cv":float(n.std(unbiased=False)/n.mean()),
+                                          "flip_vs_a0_dot_pct":100*float((score.argmax(-1)!=pred0).float().mean()),
+                                          "flip_vs_a0_cosine_pct":100*float((score.argmax(-1)!=cos0).float().mean())})
+                        norm_rows.append(row)
+
+
         write_csv(out/"accuracy.csv",rows)
         write_csv(out/"gap_stats.csv",gaps)
+        write_csv(out/"subspace.csv",subspace_rows)
+        write_csv(out/"normalization.csv",norm_rows)
         write_csv(out/"per_class_gap.csv",classes)
         with (out/"results.json").open("w", encoding="utf-8") as f:
             json.dump({"accuracy":rows,"gaps":gaps,"classes":classes},f,indent=2,ensure_ascii=False,allow_nan=False)
@@ -253,7 +367,9 @@ def main():
     p.add_argument("--data_cfg")
     p.add_argument("--train_cfg")
     p.add_argument("--seed",type=int,default=None)
-    p.add_argument("--suite",default="alignment",help="alignment,residual,query (comma-separated)")
+    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization or all")
+    p.add_argument("--ranks",default="16,32,64,128",help="SVD/PCA/random matched rank sweep; full seen/base ranks added automatically")
+    p.add_argument("--random_repeats",type=int,default=3,help="number of seeded random orthogonal bases")
     p.add_argument("--grid",default="0,0.25,0.5,0.75,1")
     p.add_argument("--factorial",action="store_true",help="full two-factor a,b grid")
     p.add_argument("--dot_control",action="store_true",help="include unnormalized dot-product control")
