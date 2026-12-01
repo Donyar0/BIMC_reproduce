@@ -4,6 +4,7 @@ import torch.nn.functional as F
 import models.clip.clip as clip
 import json
 from models.vdt_linear import LinearTextAdapter, pack_description_bank
+from models.vdt_loop import LoopTextAdapter, prototype_memory_loss
 from models.vdt_objective import linear_adapter_ce, support_feature_moments
 from models.vdt_visual import (VisionSelfAttentionAdapter, train_visual_aggregator,
                                aggregate_visual_classes)
@@ -48,7 +49,7 @@ class BiMC(nn.Module):
         self.vision_proto = None
         # Base-session supervised text calibration; optional per-session 5-shot updates.
         mode = cfg.TRAINER.BiMC.VDT_MODE
-        if mode not in ("linear", "original"):
+        if mode not in ("linear", "loop", "original"):
             raise ValueError("VDT_MODE must be 'linear' or 'original'")
         self.text_adapter = None
         self.text_adapter_trained = False
@@ -61,6 +62,18 @@ class BiMC(nn.Module):
             print("VDT_MODE=linear | trainable adapter parameters={}".format(
                 sum(p.numel() for p in self.text_adapter.parameters())
             ))
+        elif mode == "loop":
+            c = cfg.TRAINER.BiMC
+            self.text_adapter = LoopTextAdapter(
+                embed_dim=int(self.clip_model.text_projection.shape[1]),
+                hidden=c.VDT_LOOP_HIDDEN, heads=c.VDT_LOOP_HEADS,
+                loops=c.VDT_LOOP_STEPS, ratio=c.VDT_RATIO, dropout=c.VDT_DROPOUT,
+                rank=c.VDT_INC_RANK, strategy=c.VDT_INC_STRATEGY,
+                gamma=c.VDT_INC_GAMMA, scheduled=c.VDT_INC_SCHEDULED,
+            ).to(self.device)
+            print("VDT_MODE=loop | base trainable={} total={}".format(
+                sum(p.numel() for p in self.text_adapter.parameters() if p.requires_grad),
+                sum(p.numel() for p in self.text_adapter.parameters())))
         else:
             print("VDT_MODE=original | trainable adapter parameters=0")
 
@@ -311,6 +324,8 @@ class BiMC(nn.Module):
             print("VDT_MODE=original: no text adapter to train")
             return
         self.text_adapter.train()
+        if isinstance(self.text_adapter, LoopTextAdapter):
+            self.text_adapter.configure_trainable(incremental=False)
         for param in self.clip_model.parameters():
             param.requires_grad_(False)
         optimizer = torch.optim.AdamW(
@@ -433,11 +448,19 @@ class BiMC(nn.Module):
         with torch.no_grad():
             prototype_before = adapter(packed, mask).detach().clone()
         params_before = [p.detach().clone() for p in adapter.parameters()]
-        for p in adapter.parameters():
-            p.requires_grad_(True)
-        adapter.train()
+        old_mask = ~(classes[:, None] == current_ids.to(classes.device)[None, :]).any(dim=1)
+        memory_weight = float(self.cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT)
+        if memory_weight < 0:
+            raise ValueError("VDT_MEMORY_WEIGHT must be nonnegative")
+        if isinstance(adapter, LoopTextAdapter):
+            trainable = adapter.configure_trainable(incremental=True)
+        else:
+            for p in adapter.parameters():
+                p.requires_grad_(True)
+            trainable = list(adapter.parameters())
+        adapter.train(not (self.cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE or memory_weight > 0))
         optimizer = torch.optim.AdamW(
-            adapter.parameters(),
+            trainable,
             lr=lr,
             weight_decay=self.cfg.TRAINER.BiMC.VDT_WEIGHT_DECAY,
         )
@@ -449,6 +472,7 @@ class BiMC(nn.Module):
                 for epoch in range(epochs):
                     order = torch.randperm(images.size(0), device=images.device)
                     loss_total = 0.0
+                    ce_total, memory_total = 0., 0.
                     for start in range(0, images.size(0), batch_size):
                         idx = order[start:start + batch_size]
                         optimizer.zero_grad()
@@ -459,11 +483,18 @@ class BiMC(nn.Module):
                             support_sums=support_sums, support_counts=support_counts,
                             calibrate_loo=loo_calibration,
                         )
+                        ce = loss
+                        memory = (prototype_memory_loss(classifier, prototype_before, old_mask)
+                                  if memory_weight else classifier.new_zeros(()))
+                        loss = ce + memory_weight * memory
                         loss.backward()
                         optimizer.step()
                         loss_total += loss.detach().item() * idx.numel()
-                    print("VDT-Adapter incremental task={} epoch={}/{} CE={:.6f}".format(
-                        task_id, epoch + 1, epochs, loss_total / images.size(0)
+                        ce_total += ce.detach().item() * idx.numel()
+                        memory_total += memory.detach().item() * idx.numel()
+                    print("VDT-Adapter incremental task={} epoch={}/{} loss={:.6f} CE={:.6f} memory={:.6f}".format(
+                        task_id, epoch + 1, epochs, loss_total / images.size(0),
+                        ce_total / images.size(0), memory_total / images.size(0)
                     ))
         finally:
             adapter.eval()
@@ -501,6 +532,9 @@ class BiMC(nn.Module):
             "objective": objective,
             "beta": beta,
             "leave_one_out_positive": objective == "fusion_ce",
+            "memory_weight": memory_weight,
+            "trainable_parameters": sum(p.numel() for p in trainable),
+            "incremental_strategy": adapter.strategy if isinstance(adapter, LoopTextAdapter) else "full",
             "parameter_delta_l2": delta_sq ** 0.5,
             "previous_text_proto_cosine_before_after": previous_cosine_mean,
             "new_text_proto_cosine_before_after": new_cosine_mean,

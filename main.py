@@ -69,6 +69,15 @@ def extend_cfg(cfg):
     cfg.TRAINER.BiMC.TEXT_CALIBRATION = False
     cfg.TRAINER.BiMC.LAMBDA_T = 0.0
     cfg.TRAINER.BiMC.VDT_MODE = 'linear'
+    cfg.TRAINER.BiMC.VDT_LOOP_HIDDEN = 128
+    cfg.TRAINER.BiMC.VDT_LOOP_HEADS = 4
+    cfg.TRAINER.BiMC.VDT_LOOP_STEPS = 4
+    cfg.TRAINER.BiMC.VDT_INC_STRATEGY = 'full'
+    cfg.TRAINER.BiMC.VDT_INC_RANK = 16
+    cfg.TRAINER.BiMC.VDT_INC_GAMMA = 1.0
+    cfg.TRAINER.BiMC.VDT_INC_SCHEDULED = False
+    cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT = 0.0
+    cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE = False
     cfg.TRAINER.BiMC.VDT_ORIGINAL_LAMBDA_T = 0.5
     cfg.TRAINER.BiMC.VDT_RATIO = 0.2
     cfg.TRAINER.BiMC.VDT_DROPOUT = 0.1
@@ -160,6 +169,13 @@ def main():
         "seed": cfg.SEED,
         "dataset": cfg.DATASET.NAME,
         "vdt_mode": cfg.TRAINER.BiMC.VDT_MODE,
+        "vdt_loop_steps": cfg.TRAINER.BiMC.VDT_LOOP_STEPS,
+        "vdt_inc_strategy": cfg.TRAINER.BiMC.VDT_INC_STRATEGY,
+        "vdt_inc_rank": cfg.TRAINER.BiMC.VDT_INC_RANK,
+        "vdt_inc_gamma": cfg.TRAINER.BiMC.VDT_INC_GAMMA,
+        "vdt_inc_scheduled": cfg.TRAINER.BiMC.VDT_INC_SCHEDULED,
+        "vdt_memory_weight": cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT,
+        "vdt_inc_eval_mode": cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE,
         "vdt_ratio": cfg.TRAINER.BiMC.VDT_RATIO,
         "vdt_epochs": cfg.TRAINER.BiMC.VDT_EPOCHS,
         "vdt_train_objective": cfg.TRAINER.BiMC.VDT_TRAIN_OBJECTIVE,

@@ -122,13 +122,13 @@ class Runner:
 
             state_dict_list.append(current_state_dict)
             merged_state_dict = self.merge_dicts(state_dict_list)
-            if i > 0 and self.cfg.TRAINER.BiMC.VDT_MODE == "linear":
+            if i > 0 and self.cfg.TRAINER.BiMC.VDT_MODE in ("linear", "loop"):
                 # Only current-session labeled 5-shot images supervise the
                 # adapter; all seen text prototypes compete in the CE logits.
                 core_model.train_incremental_text_adapter(
                     current_state_dict, merged_state_dict, task_id=i
                 )
-            if self.cfg.TRAINER.BiMC.VDT_MODE == "linear":
+            if self.cfg.TRAINER.BiMC.VDT_MODE in ("linear", "loop"):
                 core_model.text_adapter.eval()
                 with torch.no_grad():
                     adapted_text, class_ids = core_model.vdt_prototypes(
@@ -140,6 +140,12 @@ class Runner:
                     raise ValueError("Unexpected class IDs for linear text prototypes")
                 merged_state_dict['text_features'] = adapted_text
 
+            # Inference needs only prototypes, covariance and text.
+            for key in ("images_features", "images_targets"):
+                x = current_state_dict[key]
+                current_state_dict[key] = x.new_empty((0, *x.shape[1:]))
+                merged_state_dict.pop(key, None)
+                del x
             start_time = time.time()
             acc = self.inference_task_covariance(i, merged_state_dict)
             end_time = time.time()
@@ -150,6 +156,10 @@ class Runner:
             self.acc_list.append(round(acc["mean_acc"], 3))
             self.task_acc_list.append(acc['task_acc'])
             self.bias_history.append(acc['bias'])
+            forgetting = (sum(max(row[j] for row in self.task_acc_list[j:]) -
+                              self.task_acc_list[-1][j] for j in range(i))/i
+                          if i else 0.)
+            print("FORGETTING_JSON:"+json.dumps({"session":i,"forgetting":forgetting}))
             print("BIAS_METRICS_JSON:" + json.dumps({"session": i, **acc['bias']}, sort_keys=True))
             if i == self.data_manager.num_tasks - 1:
                 print("Final base acc:{:.2f} | Final novel mean acc:{:.2f} | Final harmonic acc:{:.2f}".format(
@@ -163,6 +173,7 @@ class Runner:
                 'inc_avg_acc': acc['inc_avg_acc'],
                 'harmonic_acc': acc['harmonic_acc'],
                 'elapsed_time': elapsed_time,
+                'forgetting': forgetting,
             }
             # None in the base session is not a valid numeric SwanLab metric.
             for metric in ('base_to_novel_pct', 'novel_to_base_pct',
