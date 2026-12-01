@@ -211,7 +211,7 @@ class BiMC(nn.Module):
                            description_proto,
                            description_features, description_targets,
                            text_features,
-                           beta):
+                           beta, inter_proto=None):
     
         def knn_similarity_scores(queries, support_features, support_labels):
             """
@@ -270,7 +270,8 @@ class BiMC(nn.Module):
 
         # Here we compute the classifier after modality calibration. 
         # Note that image_proto has already been calibrated in the `build_task_statistics` function.
-        fused_proto = beta * ((1 - lambda_t) * text_features + lambda_t * description_proto) + (1 - beta) * image_proto        
+        fused_proto = (beta * ((1 - lambda_t) * text_features + lambda_t * description_proto) + (1 - beta) * image_proto
+                       if inter_proto is None else inter_proto)
         fused_proto = F.normalize(fused_proto, dim=-1)  
         logits_proto_fused = img_feat @ fused_proto.t()
         prob_fused_proto = F.softmax(logits_proto_fused, dim=-1)

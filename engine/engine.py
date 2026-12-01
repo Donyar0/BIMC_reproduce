@@ -7,6 +7,8 @@ from tqdm import tqdm
 from utils.evaluator import AccuracyEvaluator
 from utils.experiment_logger import log_metrics
 from models.bimc import BiMC
+from models.intermodal_fm import IntermodalFM
+import json
 import numpy as np
 import time
 
@@ -22,7 +24,7 @@ class Runner:
 
         # device
         device_count = torch.cuda.device_count()
-        if device_count > 1:
+        if device_count > 1 and not cfg.TRAINER.INTER_FM.ENABLED:
             print(f"Multiple GPUs detected (n_gpus={device_count}), use all of them!")
             self.model = nn.DataParallel(self.model)
             self.is_distributed = True
@@ -30,6 +32,7 @@ class Runner:
             self.is_distributed = False
             
 
+        self.inter_fm = IntermodalFM(cfg) if cfg.TRAINER.INTER_FM.ENABLED else None
         self.acc_list = []
         self.task_acc_list = []
         self.evaluator = AccuracyEvaluator(self.data_manager.class_index_in_task)
@@ -49,6 +52,8 @@ class Runner:
             'images_targets'
         ]
 
+        if self.inter_fm is not None:
+            keys_to_merge.append('inter_proto')
         for key in keys_to_merge:
             result[key] = torch.cat([d[key] for d in dict_list], dim=0)
 
@@ -90,6 +95,12 @@ class Runner:
                                                              class_index=self.data_manager.class_index_in_task[i], 
                                                              calibrate_novel_vision_proto=self.cfg.TRAINER.BiMC.VISION_CALIBRATION,)
 
+            if self.inter_fm is not None:
+                current_state_dict['inter_proto'] = self.inter_fm.build(current_state_dict, base=(i == 0))
+                # No historical individual visual embeddings needed by BiMC inference.
+                for key in ('images_features', 'images_targets'):
+                    x = current_state_dict[key]
+                    current_state_dict[key] = x.new_empty((0, *x.shape[1:]))
             state_dict_list.append(current_state_dict)            
             merged_state_dict = self.merge_dicts(state_dict_list)
 
@@ -150,7 +161,7 @@ class Runner:
                                                    description_features, 
                                                    description_targets,
                                                    text_features,
-                                                   beta=beta)
+                                                   beta=beta, inter_proto=state_dict.get('inter_proto'))
 
             all_logits.append(logits)
             all_targets.append(targets)
@@ -158,6 +169,17 @@ class Runner:
         all_logits = torch.cat(all_logits, dim=0)
         all_targets = torch.cat(all_targets, dim=0)
 
+        pred = all_logits.argmax(dim=1)
+        base_mask = all_targets < num_base_class
+        novel_mask = ~base_mask
+        def rate(mask, event):
+            return 100.*event[mask].float().mean().item() if mask.any() else None
+        bias = dict(task=task_id, base_acc=rate(base_mask,pred==all_targets),
+                    novel_acc=rate(novel_mask,pred==all_targets),
+                    novel_to_base_pct=rate(novel_mask,pred<num_base_class),
+                    base_to_novel_pct=rate(base_mask,pred>=num_base_class))
+        print('BIAS_JSON:'+json.dumps(bias))
+        log_metrics({k:v for k,v in bias.items() if k!='task' and v is not None},step=task_id)
         eval_acc = self.evaluator.calc_accuracy(all_logits, all_targets, task_id) 
         print(f"Test acc mean: {eval_acc['mean_acc']}, task-wise acc: {eval_acc['task_acc']}")
         return eval_acc

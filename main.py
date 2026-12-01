@@ -60,6 +60,17 @@ def extend_cfg(cfg):
 
     # For methods
     cfg.TRAINER = CN()
+    cfg.TRAINER.INTER_FM = CN()
+    cfg.TRAINER.INTER_FM.ENABLED = False
+    cfg.TRAINER.INTER_FM.HIDDEN = 256
+    cfg.TRAINER.INTER_FM.EPOCHS = 20
+    cfg.TRAINER.INTER_FM.BATCH = 256
+    cfg.TRAINER.INTER_FM.LR = 0.001
+    cfg.TRAINER.INTER_FM.NOISE = 0.15
+    cfg.TRAINER.INTER_FM.STEPS = 4
+    cfg.TRAINER.INTER_FM.SAMPLES = 128
+    cfg.TRAINER.INTER_FM.END_TIME = 1.0
+    cfg.TRAINER.INTER_FM.KEEP_BASE = False
     cfg.TRAINER.BiMC = CN()
     cfg.TRAINER.BiMC.PREC = ''
     cfg.TRAINER.BiMC.VISION_CALIBRATION = False
