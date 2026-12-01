@@ -4,6 +4,7 @@ import torch.nn.functional as F
 import models.clip.clip as clip
 import json
 from models.vdt_loop import LoopTextAdapter, pack_description_bank
+from models.vdt_crossmodal import CrossModalLoop, fit_crossmodal, current_text_prototypes
 from models.vdt_objective import linear_adapter_ce, support_feature_moments
 
 def load_clip_to_cpu(cfg):
@@ -45,11 +46,15 @@ class BiMC(nn.Module):
         self.description_proto = None
         self.vision_proto = None
         c = cfg.TRAINER.BiMC
-        self.text_adapter = LoopTextAdapter(
-            embed_dim=int(self.clip_model.text_projection.shape[1]),
-            hidden=c.VDT_LOOP_HIDDEN, heads=c.VDT_LOOP_HEADS,
-            loops=c.VDT_LOOP_STEPS, ratio=c.VDT_RATIO, dropout=c.VDT_DROPOUT,
-        ).to(self.device)
+        args=dict(embed_dim=int(self.clip_model.text_projection.shape[1]),
+                  hidden=c.VDT_LOOP_HIDDEN, heads=c.VDT_LOOP_HEADS,
+                  loops=c.VDT_LOOP_STEPS, ratio=c.VDT_RATIO, dropout=c.VDT_DROPOUT)
+        if c.M1_MODE=="b1":
+            self.text_adapter=LoopTextAdapter(**args).to(self.device)
+        else:
+            self.text_adapter=CrossModalLoop(**args,mode=c.M1_MODE,
+                strength=c.M1_CROSS_STRENGTH,kappa=c.M1_KAPPA,
+                memory_rate=c.M1_MEMORY_RATE).to(self.device)
         self.text_adapter_trained = False
         print("M1 | trainable adapter parameters={}".format(
             sum(p.numel() for p in self.text_adapter.parameters())))
@@ -181,6 +186,12 @@ class BiMC(nn.Module):
 
     def train_base_text_adapter(self, base_state):
         """Base-only Fusion CE; freeze M1 for all incremental sessions."""
+        if self.cfg.TRAINER.BiMC.M1_MODE!="b1":
+            self.clip_model.requires_grad_(False)
+            fit_crossmodal(self.text_adapter,base_state,self.cfg.TRAINER.BiMC,
+                           float(self.cfg.DATASET.BETA),self.cfg.SEED)
+            self.text_adapter_trained=True
+            return
         self.text_adapter.train()
         for param in self.clip_model.parameters():
             param.requires_grad_(False)

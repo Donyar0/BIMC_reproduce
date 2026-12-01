@@ -68,6 +68,15 @@ def extend_cfg(cfg):
     # The original TEXT_CALIBRATION/LAMBDA_T are unused for this method.
     cfg.TRAINER.BiMC.TEXT_CALIBRATION = False
     cfg.TRAINER.BiMC.LAMBDA_T = 0.0
+    cfg.TRAINER.BiMC.M1_MODE = 'b1'
+    cfg.TRAINER.BiMC.M1_SUPPORT = 5
+    cfg.TRAINER.BiMC.M1_BASE_SUPPORT = 20
+    cfg.TRAINER.BiMC.M1_QUERY = 4
+    cfg.TRAINER.BiMC.M1_EPISODES = 80
+    cfg.TRAINER.BiMC.M1_BASE_DRAWS = 4
+    cfg.TRAINER.BiMC.M1_CROSS_STRENGTH = 0.25
+    cfg.TRAINER.BiMC.M1_KAPPA = 10.0
+    cfg.TRAINER.BiMC.M1_MEMORY_RATE = 0.5
     cfg.TRAINER.BiMC.VDT_LOOP_HIDDEN = 128
     cfg.TRAINER.BiMC.VDT_LOOP_HEADS = 4
     cfg.TRAINER.BiMC.VDT_LOOP_STEPS = 4
@@ -138,7 +147,15 @@ def main():
     print("EXPERIMENT_CONFIG_JSON:" + json.dumps({
         "seed": cfg.SEED,
         "dataset": cfg.DATASET.NAME,
-        "method": "M1_B1",
+        "method": cfg.TRAINER.BiMC.M1_MODE,
+        "m1_support": cfg.TRAINER.BiMC.M1_SUPPORT,
+        "m1_base_support": cfg.TRAINER.BiMC.M1_BASE_SUPPORT,
+        "m1_query": cfg.TRAINER.BiMC.M1_QUERY,
+        "m1_episodes": cfg.TRAINER.BiMC.M1_EPISODES,
+        "m1_base_draws": cfg.TRAINER.BiMC.M1_BASE_DRAWS,
+        "m1_cross_strength": cfg.TRAINER.BiMC.M1_CROSS_STRENGTH,
+        "m1_kappa": cfg.TRAINER.BiMC.M1_KAPPA,
+        "m1_memory_rate": cfg.TRAINER.BiMC.M1_MEMORY_RATE,
         "vdt_loop_steps": cfg.TRAINER.BiMC.VDT_LOOP_STEPS,
         "vdt_loop_hidden": cfg.TRAINER.BiMC.VDT_LOOP_HIDDEN,
         "vdt_loop_heads": cfg.TRAINER.BiMC.VDT_LOOP_HEADS,

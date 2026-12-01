@@ -8,6 +8,7 @@ from utils.evaluator import AccuracyEvaluator
 from utils.finegrained_diagnostics import summarize_class_confusions
 from utils.experiment_logger import log_metrics
 from models.bimc import BiMC
+from models.vdt_crossmodal import current_text_prototypes
 import numpy as np
 import time
 import json
@@ -100,15 +101,20 @@ class Runner:
             )
             if i == 0:
                 core_model.train_base_text_adapter(current_state_dict)
+            core_model.text_adapter.eval()
+            if self.cfg.TRAINER.BiMC.M1_MODE!="b1":
+                adapted_text, class_ids = current_text_prototypes(
+                    core_model.text_adapter,current_state_dict,self.cfg.TRAINER.BiMC,self.cfg.SEED,i)
+                current_state_dict["text_features"]=adapted_text
             state_dict_list.append(current_state_dict)
             merged_state_dict = self.merge_dicts(state_dict_list)
-            core_model.text_adapter.eval()
-            adapted_text, class_ids = core_model.vdt_prototypes(
-                merged_state_dict['vdt_features'], merged_state_dict['vdt_targets'])
-            expected = torch.arange(len(adapted_text), device=class_ids.device)
-            if not torch.equal(class_ids, expected):
-                raise ValueError("Unexpected class IDs for M1 text prototypes")
-            merged_state_dict['text_features'] = adapted_text
+            if self.cfg.TRAINER.BiMC.M1_MODE=="b1":
+                adapted_text, class_ids = core_model.vdt_prototypes(
+                    merged_state_dict['vdt_features'], merged_state_dict['vdt_targets'])
+                expected = torch.arange(len(adapted_text), device=class_ids.device)
+                if not torch.equal(class_ids, expected):
+                    raise ValueError("Unexpected class IDs for M1 text prototypes")
+                merged_state_dict['text_features'] = adapted_text
 
             # Inference needs only prototypes, covariance and text.
             for key in ("images_features", "images_targets"):
