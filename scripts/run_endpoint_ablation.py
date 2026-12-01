@@ -21,7 +21,7 @@ def records(raw,prefix):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset",choices=["cifar100","cub200","miniimagenet"],default="cifar100")
-    p.add_argument("--arms",nargs="+",choices=list(ARMS),default=list(ARMS))
+    p.add_argument("--arms",nargs="+",choices=list(ARMS),default=[k for k in ARMS if k != "A0_bimc"])
     p.add_argument("--seed",type=int,default=1)
     p.add_argument("--base-epochs",type=int,default=20)
     p.add_argument("--inc-epochs",type=int,default=20)
