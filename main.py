@@ -73,9 +73,10 @@ def extend_cfg(cfg):
 
     # One independent replacement switch per module. Original is the default.
     cfg.MODULAR = CN()
+    cfg.MODULAR.M1 = 'original'
     cfg.MODULAR.M2 = 'original'
-    cfg.MODULAR.HMA_VIEWS = 'full'
-    cfg.MODULAR.OUTPUT_DIR = ''
+    cfg.MODULAR.M3 = 'original'
+    cfg.MODULAR.OUTPUT_DIR = 'output/bimc_modular/original'
 
 
 
@@ -91,10 +92,10 @@ def setup_cfg(dataset_cfg_file, method_cfg_file):
     # 2. From the method config file
     cfg.merge_from_file(method_cfg_file)
 
-    if cfg.MODULAR.M2 not in ('original', 'hma'):
-        raise ValueError('MODULAR.M2 must be original or hma')
-    if cfg.MODULAR.HMA_VIEWS not in ('full', 'light'):
-        raise ValueError('MODULAR.HMA_VIEWS must be full or light')
+    # No active replacement candidates; reject stale/unsupported settings.
+    for module in ('M1', 'M2', 'M3'):
+        if cfg.MODULAR[module] != 'original':
+            raise ValueError(f'MODULAR.{module} currently supports only original')
     cfg.freeze()
     return cfg
 

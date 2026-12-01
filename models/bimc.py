@@ -3,7 +3,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 import models.clip.clip as clip
 import json
-from models.hma import augmented_support_features
 
 def load_clip_to_cpu(cfg):
     backbone_name = cfg.MODEL.BACKBONE.NAME
@@ -76,36 +75,24 @@ class BiMC(nn.Module):
     def inference_all_img_feature(self, loader, cls_begin_index):
         all_features = []
         all_labels = []
-        hma_features = []
-        use_hma = cls_begin_index != 0 and self.cfg.MODULAR.M2 == 'hma'
-        for batch_index, batch in enumerate(loader):
+        for batch in loader:
             images, labels = self.parse_batch(batch)
             features = self.clip_model.encode_image(images)
             features = F.normalize(features, dim=-1)
             all_features.append(features)
             all_labels.append(labels)
-            if use_hma:
-                enhanced, views = augmented_support_features(
-                    self.clip_model.encode_image, images, features,
-                    mode=self.cfg.MODULAR.HMA_VIEWS,
-                    seed=self.cfg.SEED + 100003 * int(cls_begin_index) + batch_index)
-                hma_features.append(enhanced)
         all_features = torch.cat(all_features, dim=0)
-        prototype_features = torch.cat(hma_features, dim=0) if use_hma else all_features
-        if use_hma:
-            print(f'M2 HMA: {views} views per novel support, {len(all_features)} real supports', flush=True)
         all_labels = torch.cat(all_labels, dim=0)
         unique_labels = torch.unique(all_labels)
         print(f'all targets:{unique_labels}')
         prototypes = []
         for c in unique_labels:
             idx = torch.where(c == all_labels)[0]
-            class_features = prototype_features[idx]
+            class_features = all_features[idx]
             class_prototype = class_features.mean(dim=0)
             prototypes.append(class_prototype)
         prototypes = torch.stack(prototypes, dim=0)
-        prototypes = F.normalize(prototypes, dim=-1).to(all_features.dtype)
-        # Original real support features/labels remain unchanged for covariance and counts.
+        prototypes = F.normalize(prototypes, dim=-1)
         return all_features, all_labels, prototypes
 
 
