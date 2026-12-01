@@ -103,6 +103,66 @@ def random_bases(d, repeats, seed, device):
     return bases
 
 
+def spectrum_basis(x):
+    _, s, vh = torch.linalg.svd(x.float(), full_matrices=False)
+    rank = int((s > s.max()*1e-6).sum())
+    return vh[:rank].T.contiguous(), s[:rank]
+
+
+def soft_projection_scores(z, v, q, residual_weight):
+    """Cosine after applying P + lambda*(I-P) to queries and prototypes."""
+    zp, vp = z@q, v@q
+    zo, vo = z-zp@q.T, v-vp@q.T
+    weight = float(residual_weight)
+    # Lambda is a feature multiplier, so residual dot products get lambda^2.
+    num = zp@vp.T + weight**2*(zo@vo.T)
+    zn = (zp.square().sum(1)+weight**2*zo.square().sum(1)).sqrt().clamp_min(1e-12)
+    vn = (vp.square().sum(1)+weight**2*vo.square().sum(1)).sqrt().clamp_min(1e-12)
+    return num / (zn[:,None]*vn[None,:])
+
+
+def weighted_projection_scores(z, v, q, weights):
+    return unit((z@q)*weights)@unit((v@q)*weights).T
+
+
+def base_discriminant_stats(features, targets):
+    """Class-balanced within scatter and class means, base supports only."""
+    x = features.float()
+    means, within = [], torch.zeros(x.shape[1],x.shape[1],device=x.device)
+    for cls in torch.unique(targets):
+        f = x[targets==cls]
+        mu = f.mean(0)
+        d = f-mu
+        within += d.T@d/max(len(f)-1,1)
+        means.append(mu)
+    return torch.stack(means), within/len(means)
+
+
+def fisher_weights(q, means, within, power, floor=.1):
+    between = (means@q).var(0,unbiased=False)
+    variance = (q*(within@q)).sum(0).clamp_min(0)
+    ridge = within.diagonal().mean().clamp_min(1e-8)*.1
+    ratio = between/(variance+ridge)
+    return (ratio/ratio.max().clamp_min(1e-12)).clamp_min(floor).pow(power)
+
+
+def append_semantic_directions(q, new_text, limit):
+    """Append independent directions without rotating or deleting past ones."""
+    if limit <= 0 or q.shape[1] >= q.shape[0]:
+        return q
+    residual = new_text-(new_text@q)@q.T
+    residual = residual-(residual@q)@q.T
+    _, s, vh = torch.linalg.svd(residual,full_matrices=False)
+    threshold = max(float(new_text.norm())*1e-6,1e-8)
+    count = min(int((s>threshold).sum()),limit,q.shape[0]-q.shape[1])
+    if count == 0:
+        return q
+    add = vh[:count].T
+    add = add-q@(q.T@add)
+    add,_ = torch.linalg.qr(add,mode="reduced")
+    return torch.cat((q,add),dim=1)
+
+
 def self_test():
     torch.manual_seed(7)
     t, v, z = unit(torch.randn(6, 12)), unit(torch.randn(6, 12)), unit(torch.randn(20, 12))
@@ -124,7 +184,19 @@ def self_test():
     random_q = random_bases(12,2,7,z.device)
     torch.testing.assert_close(random_q[0].T@random_q[0],torch.eye(12),atol=1e-5,rtol=1e-5)
     torch.testing.assert_close(projected_scores(z,v,random_q[0]),z@v.T,atol=1e-5,rtol=1e-5)
-    print("Synthetic decomposition and subspace checks passed.")
+    torch.testing.assert_close(soft_projection_scores(z,v,q,0.),projected_scores(z,v,q),atol=1e-5,rtol=1e-5)
+    torch.testing.assert_close(soft_projection_scores(z,v,q,1.),z@v.T,atol=1e-5,rtol=1e-5)
+    torch.testing.assert_close(weighted_projection_scores(z,v,q,torch.ones(q.shape[1])),
+                               projected_scores(z,v,q),atol=1e-5,rtol=1e-5)
+    means, within = base_discriminant_stats(z,torch.arange(len(z))%4)
+    assert torch.isfinite(fisher_weights(q,means,within,.5)).all()
+    anchor = span_basis(t[:3])
+    expanded = append_semantic_directions(anchor,t[3:],2)
+    assert expanded.shape[1] == 5
+    torch.testing.assert_close(expanded[:,:3],anchor)
+    torch.testing.assert_close(expanded.T@expanded,torch.eye(5),atol=1e-5,rtol=1e-5)
+    assert append_semantic_directions(anchor,t[:3],2).shape[1] == 3
+    print("Synthetic decomposition, subspace and M9-M13 checks passed.")
 
 
 @torch.no_grad()
@@ -142,10 +214,19 @@ def run(args):
     dm = DatasetManager(cfg)
     model = BiMC(cfg, dm.template, cfg.DEVICE.DEVICE_NAME).eval()
     suites = set(args.suite.split(","))
+    improvements = {"m9","m10","m11","m12","m13"}
+    if "improve" in suites:
+        suites = (suites-{"improve"}) | improvements
     if "all" in suites:
-        suites = {"alignment","residual","query","subspace","normalization"}
-    if not suites <= {"alignment","residual","query","subspace","normalization"} or not suites:
-        raise ValueError("suite must be alignment,residual,query,subspace,normalization or all")
+        suites = {"alignment","residual","query","subspace","normalization"} | improvements
+    if not suites <= {"alignment","residual","query","subspace","normalization"} | improvements or not suites:
+        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m13,improve or all")
+    budgets = sorted(set(int(x) for x in args.budgets.split(",")))
+    if min(budgets)<1 or not 0<args.anchor_fraction<=1:
+        raise ValueError("positive budgets and anchor_fraction in (0,1] required")
+    improve_grid = sorted(set(float(x) for x in args.improve_grid.split(",")) | {0.,1.})
+    if any(not 0<=x<=1 for x in improve_grid):
+        raise ValueError("improve_grid values must be in [0,1]")
     ranks = sorted(set(int(x) for x in args.ranks.split(",")))
     if min(ranks) < 1 or args.random_repeats < 1:
         raise ValueError("ranks and random_repeats must be positive")
@@ -164,7 +245,10 @@ def run(args):
     ts, vs = [], []
     g = None
     q_base = pca_base = rand = None
-    subspace_rows, norm_rows = [], []
+    subspace_rows, norm_rows, improve_rows = [], [], []
+    base_means = base_within = None
+    history = {}
+    history_initial = {}
 
     for session, ids in enumerate(dm.class_index_in_task):
         ids = np.asarray(ids)
@@ -183,10 +267,14 @@ def run(args):
         v_new = st["image_proto"].float()
         ts.append(t_new)
         vs.append(v_new)
-        if session == 0 and "subspace" in suites:
-            q_base = span_basis(t_new)
-            pca_base = base_pca_basis(st["images_features"])
-            rand = random_bases(t_new.shape[1],args.random_repeats,seed+17381,t_new.device)
+        if session == 0:
+            if "subspace" in suites or "m13" in suites:
+                q_base = span_basis(t_new)
+            if "subspace" in suites:
+                pca_base = base_pca_basis(st["images_features"])
+                rand = random_bases(t_new.shape[1],args.random_repeats,seed+17381,t_new.device)
+            if "m11" in suites:
+                base_means, base_within = base_discriminant_stats(st["images_features"],st["images_targets"])
         del st, support
         t, v = torch.cat(ts), torch.cat(vs)
         if g is None:
@@ -351,6 +439,78 @@ def run(args):
                         norm_rows.append(row)
 
 
+        if suites & improvements:
+            q_seen,s_seen = spectrum_basis(t)
+            seen_rank = q_seen.shape[1]
+            sweep = sorted(set([k for k in ranks if k<=seen_rank]+[seen_rank,min(base,seen_rank)]))
+            bimc_score = z@unit(full).T
+            def imp(name,score,**extra):
+                row=record(name,None,score,metric=extra.pop("metric","cosine"),extra=extra)
+                improve_rows.append(row)
+            for k in sweep:
+                q=q_seen[:,:k]
+                for source,proto in [("visual",v),("fused",full)]:
+                    proj=projected_scores(z,proto,q)
+                    if "m9" in suites:
+                        # Labels used only for reporting disagreement and oracle coverage.
+                        # No gate or parameter is selected from the test labels.
+                        p_pred=proj.argmax(-1)
+                        complement={
+                            "branch_disagree_pct":100*float((ref!=p_pred).float().mean()),
+                            "branch_oracle_acc":100*float(((ref==y)|(p_pred==y)).float().mean())}
+                        for a in improve_grid:
+                            imp("m9_bimc_projected_mix",(1-a)*bimc_score+a*proj,
+                                rank=k,prototype=source,alpha=a,metric="score_mix",**complement)
+                    if "m10" in suites:
+                        for lam in improve_grid:
+                            imp("m10_soft_projection",soft_projection_scores(z,proto,q,lam),
+                                rank=k,prototype=source,residual_weight=lam)
+                    if "m11" in suites:
+                        for power in (0.,.25,.5,1.):
+                            weight=(s_seen[:k]/s_seen[0].clamp_min(1e-12)).clamp_min(.1).pow(power)
+                            imp("m11_singular_weight",weighted_projection_scores(z,proto,q,weight),
+                                rank=k,prototype=source,power=power)
+                            weight=fisher_weights(q,base_means,base_within,power)
+                            imp("m11_base_fisher_weight",weighted_projection_scores(z,proto,q,weight),
+                                rank=k,prototype=source,power=power)
+
+            if "m12" in suites:
+                # Center text prototypes only when estimating the basis.
+                # Query/prototype projection is linear and identical to M2.
+                qc=span_basis(t-t.mean(0,keepdim=True))
+                for k in sorted(set([k for k in sweep if k<=qc.shape[1]]+[qc.shape[1]])):
+                    if k==0:
+                        continue
+                    for source,proto in [("visual",v),("fused",full)]:
+                        imp("m12_centered_text",projected_scores(z,proto,qc[:,:k]),rank=k,prototype=source)
+                        imp("m12_uncentered_control",projected_scores(z,proto,q_seen[:,:k]),rank=k,prototype=source)
+
+            if "m13" in suites:
+                # Fixed budget, preserve every accepted historical direction.
+                # Reserve capacity for future sessions, using only known protocol length.
+                for budget in budgets:
+                    cap=min(budget,t.shape[1])
+                    if session==0:
+                        initial=min(q_base.shape[1],max(1,int(cap*args.anchor_fraction)))
+                        history[budget]=q_base[:,:initial].clone()
+                        history_initial[budget]=initial
+                    else:
+                        old=history[budget]
+                        remaining_sessions=max(dm.num_tasks-1,1)
+                        target=history_initial[budget]+(cap-history_initial[budget])*session//remaining_sessions
+                        history[budget]=append_semantic_directions(old,t_new,max(0,target-old.shape[1]))
+                    qh=history[budget]
+                    k=qh.shape[1]
+                    meta={"rank":k,"budget":budget,"base_anchor_rank":history_initial[budget]}
+                    for source,proto in [("visual",v),("fused",full)]:
+                        imp("m13_append_only",projected_scores(z,proto,qh),prototype=source,**meta)
+                        if k<=seen_rank:
+                            imp("m13_dynamic_matched",projected_scores(z,proto,q_seen[:,:k]),prototype=source,**meta)
+                        if k<=q_base.shape[1]:
+                            imp("m13_frozen_matched",projected_scores(z,proto,q_base[:,:k]),prototype=source,**meta)
+                        imp("m13_frozen_anchor",projected_scores(z,proto,q_base[:,:history_initial[budget]]),
+                            rank=history_initial[budget],budget=budget,base_anchor_rank=history_initial[budget],prototype=source)
+        write_csv(out/"improvements.csv",improve_rows)
         write_csv(out/"accuracy.csv",rows)
         write_csv(out/"gap_stats.csv",gaps)
         write_csv(out/"subspace.csv",subspace_rows)
@@ -367,7 +527,10 @@ def main():
     p.add_argument("--data_cfg")
     p.add_argument("--train_cfg")
     p.add_argument("--seed",type=int,default=None)
-    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization or all")
+    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9,m10,m11,m12,m13,improve or all")
+    p.add_argument("--improve_grid",default="0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1",help="M9 score mix alpha and M10 residual feature multiplier")
+    p.add_argument("--budgets",default="64,128,200",help="M13 total subspace dimension budgets")
+    p.add_argument("--anchor_fraction",type=float,default=.75,help="M13 fraction of dimension budget reserved initially for base directions")
     p.add_argument("--ranks",default="16,32,64,128",help="SVD/PCA/random matched rank sweep; full seen/base ranks added automatically")
     p.add_argument("--random_repeats",type=int,default=3,help="number of seeded random orthogonal bases")
     p.add_argument("--grid",default="0,0.25,0.5,0.75,1")
