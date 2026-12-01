@@ -1,0 +1,12 @@
+# Same class order, fixed incremental way and matched per-class few-shot draws.
+# P1/P2/P3: all available base images; P4: 5 base images per class.
+# P2 is a 20% base-class diagnostic (not a reproduction of ROBUSTA).
+protocols:
+  P1: {base_shot: -1, description: conventional}
+  P2: {base_shot: -1, description: medium_base}
+  P3: {base_shot: -1, description: g_fscil}
+  P4: {base_shot: 5, description: pure_fscil}
+datasets:
+  cifar100: {P1: 60, P2: 20, P3: 5, P4: 5, way: 5}
+  cub200: {P1: 100, P2: 40, P3: 10, P4: 10, way: 10}
+  miniimagenet: {P1: 60, P2: 20, P3: 5, P4: 5, way: 5}

@@ -9,3 +9,6 @@ Existing trainer configs `configs/trainers/bimc.yaml` (no ensemble) and `configs
 The runner retains SwanLab, per-session statistics/evaluation timing, Git metadata and JSON output. Default local results go to `output/bimc_modular/original/<dataset>/seed_1_<timestamp>/`; set `MODULAR.OUTPUT_DIR` in a trainer config to choose a separate directory. No additional training or new model component is active.
 
 HMA is retired. Its source and configurations are preserved in [historical commit 7939dd1](https://github.com/Donyar0/BIMC_reproduce/commit/7939dd1899a884620f876c657d87c40508bfe9f8); see the experiment archive for results. No baseline rerun was performed as part of the cleanup.
+
+
+For the low-base G-FSCIL diagnostic, see [BASE_PRIOR_DIAGNOSTIC.md](BASE_PRIOR_DIAGNOSTIC.md). This is a separate evaluation entry point, not an active module replacement.
