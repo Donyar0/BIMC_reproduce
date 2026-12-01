@@ -4,6 +4,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 from models.vdt_loop import LoopTextAdapter, pack_description_bank
+from models.vdt_objective import linear_adapter_ce, support_feature_moments
 
 
 class CrossModalLoop(LoopTextAdapter):
@@ -91,6 +92,22 @@ def fit_crossmodal(adapter,state,cfg,beta,seed):
     if not torch.equal(classes,torch.arange(len(classes),device=classes.device)):
         raise ValueError("Expected contiguous base class labels")
     pools=class_pools(y,classes)
+    # Keep the same episodes, query count and optimizer updates as C0-C3.
+    # Only change the visual classifier used by Fusion CE.
+    fusion_mode=c.M1_FUSION_VISUAL
+    if fusion_mode not in ("support", "full_loo"):
+        raise ValueError("M1_FUSION_VISUAL must be support or full_loo")
+    if fusion_mode=="full_loo":
+        full_sums,full_counts=support_feature_moments(x,y,len(classes))
+        if not bool((full_counts>=2).all()):
+            raise ValueError("Full LOO requires at least two base samples per class")
+        full_visual=F.normalize(state["image_proto"].detach().float(),dim=-1)
+        if full_visual.shape!=full_sums.shape:
+            raise ValueError("Full visual prototypes do not align with base classes")
+    print("M1_FUSION_VISUAL_JSON:"+json.dumps({
+        "mode":fusion_mode,"base_classes":len(classes),
+        "base_samples":len(x),"episodes":c.M1_EPISODES,
+        "queries_per_class":c.M1_QUERY},sort_keys=True))
     gen=torch.Generator(device="cpu").manual_seed(int(seed)+701)
     if min(c.M1_EPISODES,c.VDT_EPOCHS,c.M1_SUPPORT,c.M1_BASE_SUPPORT,c.M1_QUERY)<1:
         raise ValueError("Invalid episode configuration")
@@ -107,11 +124,20 @@ def fit_crossmodal(adapter,state,cfg,beta,seed):
                 si,qi=draw_episode(pools,shots,c.M1_QUERY,gen)
                 support=x[si]
                 query=x[qi].flatten(0,1)
-                labels=classes.repeat_interleave(c.M1_QUERY)
-                visual=F.normalize(support.mean(1),dim=-1)
+                labels=y[qi].reshape(-1)
                 text=adapter(packed,mask,support)
-                weights=F.normalize(beta*text+(1-beta)*visual,dim=-1)
-                loss=F.cross_entropy(100*(query@weights.T),labels)
+                if fusion_mode=="full_loo":
+                    # The independent query is excluded from its own visual
+                    # centroid; negative classes use full base prototypes.
+                    # Cross-attention still sees only the disjoint support.
+                    loss=linear_adapter_ce(
+                        query,labels,text,visual_prototypes=full_visual,
+                        beta=beta,mode="fusion_ce",support_sums=full_sums,
+                        support_counts=full_counts)
+                else:
+                    visual=F.normalize(support.mean(1),dim=-1)
+                    weights=F.normalize(beta*text+(1-beta)*visual,dim=-1)
+                    loss=F.cross_entropy(100*(query@weights.T),labels)
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 opt.step()

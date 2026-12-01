@@ -18,6 +18,10 @@ ARMS={
     "C3_schedule":("scheduled",4),
     "C4_gate":("gated",4),
     "C5_memory":("memory",4),
+    "D0_text_full_loo":("episodic_text",4),
+    "D1_cross1_full_loo":("cross",1),
+    "D2_cross4_full_loo":("cross",4),
+    "D3_schedule_full_loo":("scheduled",4),
 }
 
 def records(raw,prefix):
@@ -25,8 +29,8 @@ def records(raw,prefix):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dataset",choices=["cifar100","cub200","miniimagenet"],default="cifar100")
-    p.add_argument("--arms",nargs="+",choices=list(ARMS),default=list(ARMS))
+    p.add_argument("--dataset",choices=["cifar100","cub200","miniimagenet"],default="cub200")
+    p.add_argument("--arms",nargs="+",choices=list(ARMS),default=[k for k in ARMS if k.startswith("D")])
     p.add_argument("--seed",type=int,default=1)
     p.add_argument("--epochs",type=int,default=20)
     p.add_argument("--episodes",type=int,default=80)
@@ -40,7 +44,7 @@ def main():
     p.add_argument("--memory-rate",type=float,default=.5)
     p.add_argument("--no-ensemble",action="store_true")
     p.add_argument("--no-swanlab",action="store_true")
-    p.add_argument("--output-dir",default="output/m1_crossmodal")
+    p.add_argument("--output-dir",default="output/m1_crossmodal_full_loo")
     a=p.parse_args()
     folder=ROOT/a.output_dir/a.dataset/("seed_%d_"%a.seed+datetime.now().strftime("%Y%m%d_%H%M%S_%f"))
     folder.mkdir(parents=True)
@@ -49,7 +53,8 @@ def main():
     print("Results directory:",folder,flush=True)
     for arm in a.arms:
         mode,loops=ARMS[arm]
-        opts=dict(M1_MODE=mode,VDT_LOOP_STEPS=loops,VDT_EPOCHS=a.epochs,VDT_LR=a.lr,
+        fusion_mode="full_loo" if arm.startswith("D") else "support"
+        opts=dict(M1_MODE=mode,M1_FUSION_VISUAL=fusion_mode,VDT_LOOP_STEPS=loops,VDT_EPOCHS=a.epochs,VDT_LR=a.lr,
             M1_EPISODES=a.episodes,M1_SUPPORT=a.support,M1_BASE_SUPPORT=a.base_support,
             M1_QUERY=a.query,M1_BASE_DRAWS=a.base_draws,M1_CROSS_STRENGTH=a.strength,
             M1_KAPPA=a.kappa,M1_MEMORY_RATE=a.memory_rate)
@@ -72,7 +77,7 @@ def main():
         forget=records(raw,"FORGETTING_JSON:")
         cross=records(raw,"M1_CROSS_JSON:")
         (folder/(arm+"_diagnostics.json")).write_text(json.dumps(cross,indent=2))
-        row=dict(arm=arm,status="success" if rc==0 and acc else "failed",return_code=rc,
+        row=dict(arm=arm,fusion_visual=fusion_mode,status="success" if rc==0 and acc else "failed",return_code=rc,
             session0_acc=acc[0] if acc else None,
             average_acc=sum(acc)/len(acc) if acc else None,
             incremental_average=sum(acc[1:])/len(acc[1:]) if len(acc)>1 else None,

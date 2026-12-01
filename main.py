@@ -69,6 +69,7 @@ def extend_cfg(cfg):
     cfg.TRAINER.BiMC.TEXT_CALIBRATION = False
     cfg.TRAINER.BiMC.LAMBDA_T = 0.0
     cfg.TRAINER.BiMC.M1_MODE = 'b1'
+    cfg.TRAINER.BiMC.M1_FUSION_VISUAL = 'support'
     cfg.TRAINER.BiMC.M1_SUPPORT = 5
     cfg.TRAINER.BiMC.M1_BASE_SUPPORT = 20
     cfg.TRAINER.BiMC.M1_QUERY = 4
@@ -148,6 +149,7 @@ def main():
         "seed": cfg.SEED,
         "dataset": cfg.DATASET.NAME,
         "method": cfg.TRAINER.BiMC.M1_MODE,
+        "m1_fusion_visual": cfg.TRAINER.BiMC.M1_FUSION_VISUAL,
         "m1_support": cfg.TRAINER.BiMC.M1_SUPPORT,
         "m1_base_support": cfg.TRAINER.BiMC.M1_BASE_SUPPORT,
         "m1_query": cfg.TRAINER.BiMC.M1_QUERY,
