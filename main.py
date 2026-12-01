@@ -77,6 +77,10 @@ def extend_cfg(cfg):
     cfg.TRAINER.BiMC.VDT_INC_GAMMA = 1.0
     cfg.TRAINER.BiMC.VDT_INC_SCHEDULED = False
     cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT = 0.0
+    cfg.TRAINER.BiMC.VDT_BOUNDARY_CE_WEIGHT = 0.0
+    cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN_WEIGHT = 0.0
+    cfg.TRAINER.BiMC.VDT_BOUNDARY_SCALE = 20.0
+    cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN = 0.1
     cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE = False
     cfg.TRAINER.BiMC.VDT_ORIGINAL_LAMBDA_T = 0.5
     cfg.TRAINER.BiMC.VDT_RATIO = 0.2
@@ -175,6 +179,10 @@ def main():
         "vdt_inc_gamma": cfg.TRAINER.BiMC.VDT_INC_GAMMA,
         "vdt_inc_scheduled": cfg.TRAINER.BiMC.VDT_INC_SCHEDULED,
         "vdt_memory_weight": cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT,
+        "vdt_boundary_ce_weight": cfg.TRAINER.BiMC.VDT_BOUNDARY_CE_WEIGHT,
+        "vdt_boundary_margin_weight": cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN_WEIGHT,
+        "vdt_boundary_scale": cfg.TRAINER.BiMC.VDT_BOUNDARY_SCALE,
+        "vdt_boundary_margin": cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN,
         "vdt_inc_eval_mode": cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE,
         "vdt_ratio": cfg.TRAINER.BiMC.VDT_RATIO,
         "vdt_epochs": cfg.TRAINER.BiMC.VDT_EPOCHS,

@@ -5,6 +5,7 @@ import models.clip.clip as clip
 import json
 from models.vdt_linear import LinearTextAdapter, pack_description_bank
 from models.vdt_loop import LoopTextAdapter, prototype_memory_loss
+from models.vdt_boundary import old_boundary_losses, boundary_summary
 from models.vdt_objective import linear_adapter_ce, support_feature_moments
 from models.vdt_visual import (VisionSelfAttentionAdapter, train_visual_aggregator,
                                aggregate_visual_classes)
@@ -436,7 +437,7 @@ class BiMC(nn.Module):
             def loo_calibration(loo_features):
                 if not self.cfg.TRAINER.BiMC.VISION_CALIBRATION:
                     return loo_features
-                return self.soft_calibration(self.base_vision_prototype, loo_features)
+                return self.soft_calibration(self.base_vision_prototype.to(loo_features), loo_features)
         else:
             visual, support_sums, support_counts = None, None, None
             loo_calibration = None
@@ -452,13 +453,29 @@ class BiMC(nn.Module):
         memory_weight = float(self.cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT)
         if memory_weight < 0:
             raise ValueError("VDT_MEMORY_WEIGHT must be nonnegative")
+        c = self.cfg.TRAINER.BiMC
+        replay_weight = float(c.VDT_BOUNDARY_CE_WEIGHT)
+        margin_weight = float(c.VDT_BOUNDARY_MARGIN_WEIGHT)
+        if min(replay_weight, margin_weight) < 0:
+            raise ValueError("Boundary weights must be nonnegative")
+        use_boundary = replay_weight > 0 or margin_weight > 0
+        if use_boundary and (objective != "fusion_ce" or self.visual_adapter is not None):
+            raise ValueError("Boundary protection requires fusion_ce and ordinary BiMC visual prototypes")
+        def boundary_losses(prototypes):
+            return old_boundary_losses(
+                prototypes, visual, merged_state["raw_visual_proto"], old_mask,
+                beta, scale=float(c.VDT_BOUNDARY_SCALE), margin=float(c.VDT_BOUNDARY_MARGIN))
+        before_boundary = {}
+        if use_boundary:
+            with torch.no_grad():
+                before_boundary = boundary_summary(boundary_losses(prototype_before)[2])
         if isinstance(adapter, LoopTextAdapter):
             trainable = adapter.configure_trainable(incremental=True)
         else:
             for p in adapter.parameters():
                 p.requires_grad_(True)
             trainable = list(adapter.parameters())
-        adapter.train(not (self.cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE or memory_weight > 0))
+        adapter.train(not (self.cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE or memory_weight > 0 or use_boundary))
         optimizer = torch.optim.AdamW(
             trainable,
             lr=lr,
@@ -472,7 +489,7 @@ class BiMC(nn.Module):
                 for epoch in range(epochs):
                     order = torch.randperm(images.size(0), device=images.device)
                     loss_total = 0.0
-                    ce_total, memory_total = 0., 0.
+                    ce_total, memory_total, replay_total, margin_total = 0., 0., 0., 0.
                     for start in range(0, images.size(0), batch_size):
                         idx = order[start:start + batch_size]
                         optimizer.zero_grad()
@@ -486,15 +503,22 @@ class BiMC(nn.Module):
                         ce = loss
                         memory = (prototype_memory_loss(classifier, prototype_before, old_mask)
                                   if memory_weight else classifier.new_zeros(()))
-                        loss = ce + memory_weight * memory
+                        if use_boundary:
+                            replay, hard_margin, _ = boundary_losses(classifier)
+                        else:
+                            replay = hard_margin = classifier.new_zeros(())
+                        loss = ce + memory_weight * memory + replay_weight * replay + margin_weight * hard_margin
                         loss.backward()
                         optimizer.step()
                         loss_total += loss.detach().item() * idx.numel()
                         ce_total += ce.detach().item() * idx.numel()
                         memory_total += memory.detach().item() * idx.numel()
-                    print("VDT-Adapter incremental task={} epoch={}/{} loss={:.6f} CE={:.6f} memory={:.6f}".format(
+                        replay_total += replay.detach().item() * idx.numel()
+                        margin_total += hard_margin.detach().item() * idx.numel()
+                    print("VDT-Adapter incremental task={} epoch={}/{} loss={:.6f} CE={:.6f} memory={:.6f} old_CE={:.6f} margin={:.6f}".format(
                         task_id, epoch + 1, epochs, loss_total / images.size(0),
-                        ce_total / images.size(0), memory_total / images.size(0)
+                        ce_total / images.size(0), memory_total / images.size(0),
+                        replay_total / images.size(0), margin_total / images.size(0)
                     ))
         finally:
             adapter.eval()
@@ -522,6 +546,10 @@ class BiMC(nn.Module):
                 float(prototype_cosines[new_ids_mask].mean().item())
                 if new_ids_mask.any() else None
             )
+        if use_boundary:
+            with torch.no_grad():
+                after_boundary = boundary_summary(boundary_losses(prototype_after)[2])
+            print("BOUNDARY_JSON:"+json.dumps({"session":task_id,"before":before_boundary,"after":after_boundary},sort_keys=True))
         print("VDT_INCREMENTAL_UPDATE_JSON:" + json.dumps({
             "session": task_id,
             "num_train_samples": int(images.size(0)),
@@ -533,6 +561,8 @@ class BiMC(nn.Module):
             "beta": beta,
             "leave_one_out_positive": objective == "fusion_ce",
             "memory_weight": memory_weight,
+            "boundary_ce_weight": replay_weight,
+            "boundary_margin_weight": margin_weight,
             "trainable_parameters": sum(p.numel() for p in trainable),
             "incremental_strategy": adapter.strategy if isinstance(adapter, LoopTextAdapter) else "full",
             "parameter_delta_l2": delta_sq ** 0.5,
@@ -591,6 +621,7 @@ class BiMC(nn.Module):
         images_features, images_targets, images_proto = \
                                     self.inference_all_img_feature(loader, cls_begin_index)
 
+        raw_visual_proto = images_proto.detach().float().clone()
         if cls_begin_index != 0:
             if calibrate_novel_vision_proto:
                 print(f'calibrate vision proto on class [{class_index}]')
@@ -620,6 +651,7 @@ class BiMC(nn.Module):
             'text_targets': text_targets,           
   
             'image_proto': images_proto,
+            'raw_visual_proto': raw_visual_proto,
             'images_features': images_features,
             'images_targets': images_targets,
             'cov_image': cov_images,

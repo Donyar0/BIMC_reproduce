@@ -50,6 +50,7 @@ class Runner:
             'text_features', 
             'text_targets',
             'image_proto',
+            'raw_visual_proto',
             'images_features', 
             'images_targets'
         ]
