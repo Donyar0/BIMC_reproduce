@@ -3,6 +3,7 @@
 Run from repository root. Test labels are used only for reporting.
 """
 import argparse
+from collections import defaultdict
 import csv
 import json
 import sys
@@ -245,6 +246,154 @@ def mix_scores(s0,s1,alpha):
     return (1-alpha)*s0+alpha*s1
 
 
+# All rows in a trajectory must come from the same configuration.
+# Legacy runs are grouped by literal recorded hyperparameters, never by the
+# best score at each session. A changing actual rank without a policy ID
+# cannot safely be inferred as a rank cap.
+CONFIG_COLUMNS = ("a","b","rank","repeat","prototype","power","budget",
+                  "base_anchor_rank","alpha","residual_weight","shared_weight",
+                  "in_weight","out_weight","neighbors","gate","delta")
+
+def summarize_rows(rows, expected_sessions):
+    groups=defaultdict(list)
+    for row in rows:
+        name=row["experiment"]
+        metric=row.get("metric","cosine")
+        cid=row.get("config_id")
+        if cid:
+            params=(("config_id",str(cid)),)
+        else:
+            params=tuple((k,str(row[k])) for k in CONFIG_COLUMNS
+                         if row.get(k) not in (None,""))
+            if name.startswith("m13_"):
+                params=tuple((k,v) for k,v in params if k!="rank")
+        groups[(name,metric,params)].append(row)
+    result=[]
+    for (name,metric,params), group in groups.items():
+        by_session=defaultdict(list)
+        for row in group:
+            by_session[int(row["session"])].append(row)
+        # Do not average duplicate or ambiguous configurations.
+        if any(len(v)!=1 for v in by_session.values()):
+            continue
+        sessions=sorted(by_session)
+        complete=sessions==list(range(expected_sessions))
+        if sessions!=list(range(len(sessions))) or not sessions:
+            continue
+        trajectory=[float(by_session[i][0]["all_acc"]) for i in sessions]
+        last=by_session[sessions[-1]][0]
+        result.append({"experiment":name,"metric":metric,**dict(params),
+                       "A_base":trajectory[0],
+                       "A_navg":sum(trajectory[1:])/len(trajectory[1:]) if len(trajectory)>1 else None,
+                       "A_avg":sum(trajectory)/len(trajectory),
+                       "Final_acc":trajectory[-1] if complete else None,
+                       "PD":trajectory[0]-trajectory[-1] if complete else None,
+                       "final_base_acc":last.get("base_acc") if complete else None,
+                       "final_novel_acc":last.get("incremental_acc") if complete else None,
+                       "final_harmonic_acc":last.get("harmonic_acc") if complete else None,
+                       "sessions_observed":len(sessions),"expected_sessions":expected_sessions,
+                       "complete":complete,"session_acc":json.dumps(trajectory)})
+    return sorted(result,key=lambda r:(not r["complete"],-r["A_avg"],r["experiment"]))
+
+
+def focus_configs(caps):
+    # rho scales the orthogonal residual correction relative to original w.
+    # Alpha=0 isolates M14; rho=1 isolates M9; alpha=1 isolates projection.
+    for cap in caps:
+        for rho in (0.,.25,.5,.75,1.):
+            for alpha in (0.,.1,.2,.3,.5,1.):
+                if alpha==1. and rho!=1.:
+                    continue
+                yield {"rank_cap":cap,"rho":rho,"alpha":alpha}
+
+
+def focus_id(config):
+    return "cap=%s|rho=%.2f|alpha=%.2f"%(config["rank_cap"],config["rho"],config["alpha"])
+
+
+def focus_scores(z,t,v,g,w,configs):
+    q=span_basis(t)
+    r=v-t-g
+    full=(1-w)*t+w*v
+    base_score=z@unit(full).T
+    cache={}
+    for config in configs:
+        cap,rho,alpha=config["rank_cap"],config["rho"],config["alpha"]
+        k=q.shape[1] if cap=="full" else min(int(cap),q.shape[1])
+        if k not in cache:
+            basis=q[:,:k]
+            inside=project(r,basis)
+            cache[k]=(inside,r-inside,projected_scores(z,v,basis),{})
+        inside,outside,projection,proto_cache=cache[k]
+        if rho not in proto_cache:
+            if rho==1.:
+                proto_cache[rho]=base_score
+            else:
+                p=t+w*g+w*inside+w*rho*outside
+                proto_cache[rho]=z@unit(p).T
+        yield config,k,mix_scores(proto_cache[rho],projection,alpha)
+
+
+def pseudo_validate(x,y,t,w,configs,model,cfg,seed,episodes,way):
+    """Select added hyperparameters from base train features only.
+
+    Each episode randomly assigns base classes to pseudo-base/pseudo-novel.
+    Hold out <=20 examples per class; pseudo-novel supports use exactly 5.
+    No official test images or actual incremental classes are accessed.
+    """
+    x=unit(x)
+    y=y.to(x.device).reshape(-1)
+    num=len(t)
+    if num<3:
+        raise ValueError("Pseudo validation needs at least 3 base classes")
+    base_n=max(1,min(num-1,int(.6*num)))
+    totals={focus_id(config):[] for config in configs}
+    for ep in range(episodes):
+        gen=torch.Generator(device="cpu").manual_seed(seed+7919+ep)
+        order=torch.randperm(num,generator=gen).tolist()
+        train_means, test_x, test_y=[],[],[]
+        for new_id,old_id in enumerate(order):
+            pool=x[y==old_id]
+            if len(pool)<6:
+                raise ValueError("Pseudo validation needs >=6 base training images per class")
+            perm=torch.randperm(len(pool),generator=gen).to(x.device)
+            holdout=min(20,len(pool)-5,max(1,len(pool)//5))
+            val=pool[perm[:holdout]]
+            train=pool[perm[holdout:]]
+            if new_id>=base_n:
+                train=train[:5]
+            train_means.append(unit(train.mean(0,keepdim=True)))
+            test_x.append(val)
+            test_y.append(torch.full((len(val),),new_id,device=x.device,dtype=torch.long))
+        te=t[order]
+        ve=torch.cat(train_means)
+        vb=ve[:base_n]
+        g=(vb-te[:base_n]).mean(0,keepdim=True)
+        if cfg.TRAINER.BiMC.VISION_CALIBRATION:
+            ve=torch.cat((vb,model.soft_calibration(vb,ve[base_n:])),dim=0)
+        endpoints=[base_n]+list(range(base_n+way,num,way))+[num]
+        episode_scores={focus_id(config):[] for config in configs}
+        for end in endpoints:
+            z=torch.cat(test_x[:end])
+            labels=torch.cat(test_y[:end])
+            for config,k,score in focus_scores(z,te[:end],ve[:end],g,w,configs):
+                episode_scores[focus_id(config)].append(100*float((score.argmax(-1)==labels).float().mean()))
+        for cid,acc in episode_scores.items():
+            totals[cid].append({"A_base":acc[0],"A_navg":sum(acc[1:])/len(acc[1:]),
+                                "A_avg":sum(acc)/len(acc)})
+    val_rows=[]
+    for config in configs:
+        cid=focus_id(config)
+        record={"config_id":cid,**config,"episodes":episodes}
+        for metric in ("A_base","A_navg","A_avg"):
+            values=[row[metric] for row in totals[cid]]
+            record[metric]=sum(values)/len(values)
+        val_rows.append(record)
+    val_rows.sort(key=lambda row:(-row["A_avg"],-row["A_navg"],row["config_id"]))
+    selected=next(config for config in configs if focus_id(config)==val_rows[0]["config_id"])
+    return selected,val_rows
+
+
 def self_test():
     torch.manual_seed(7)
     t, v, z = unit(torch.randn(6, 12)), unit(torch.randn(6, 12)), unit(torch.randn(20, 12))
@@ -293,7 +442,19 @@ def self_test():
     torch.testing.assert_close(coverage_gap(t,q),torch.zeros(len(t)),atol=1e-6,rtol=0)
     # Regression guard: a conditional local assignment must not shadow project().
     assert "project" not in run.__code__.co_varnames + run.__code__.co_cellvars
-    print("Synthetic decomposition, subspace and M9-M19 checks passed.")
+    # Fixed config aggregation: different actual ranks can share a rank-cap ID.
+    toy=[{"experiment":"m20","metric":"cosine","config_id":"cap=64","rank":k,
+          "session":i,"all_acc":a} for i,(k,a) in enumerate([(60,80.),(64,70.),(64,60.)])]
+    summary=summarize_rows(toy,3)
+    assert len(summary)==1 and summary[0]["complete"]
+    assert summary[0]["A_base"]==80. and summary[0]["A_navg"]==65. and summary[0]["A_avg"]==70.
+    assert not summarize_rows(toy[:2],3)[0]["complete"]
+    assert not summarize_rows(toy+[toy[0]],3)
+    configs=[{"rank_cap":4,"rho":1.,"alpha":0.},{"rank_cap":4,"rho":1.,"alpha":1.}]
+    test_scores=list(focus_scores(z,t,v,g,.4,configs))
+    torch.testing.assert_close(test_scores[0][2],z@unit(.6*t+.4*v).T,atol=1e-6,rtol=1e-5)
+    torch.testing.assert_close(test_scores[1][2],projected_scores(z,v,span_basis(t)[:,:4]),atol=1e-6,rtol=1e-5)
+    print("Synthetic decomposition, subspace, M9-M21 and metric checks passed.")
 
 
 @torch.no_grad()
@@ -313,14 +474,28 @@ def run(args):
     suites = set(args.suite.split(","))
     improvements = {"m9","m10","m11","m12","m13"}
     advanced = {"m14","m15","m16","m17","m18","m19"}
+    focused={"m20","m21"}
+    if "focus" in suites:
+        suites=(suites-{"focus"})|focused
+    caps=[]
+    for value in args.focus_caps.split(","):
+        value=value.strip()
+        cap="full" if value=="full" else int(value)
+        if cap!="full" and cap<1:
+            raise ValueError("Focus rank caps must be positive or full")
+        if cap not in caps:
+            caps.append(cap)
+    configs=list(focus_configs(caps))
+    if not configs or args.val_episodes<1:
+        raise ValueError("Non-empty focus caps and positive validation episodes required")
     if "advanced" in suites:
         suites=(suites-{"advanced"})|advanced
     if "improve" in suites:
         suites = (suites-{"improve"}) | improvements
     if "all" in suites:
-        suites = {"alignment","residual","query","subspace","normalization"} | improvements | advanced
-    if not suites <= ({"alignment","residual","query","subspace","normalization"} | improvements | advanced) or not suites:
-        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m19,improve,advanced or all")
+        suites = {"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused
+    if not suites <= ({"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused) or not suites:
+        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m21,improve,advanced,focus or all")
     budgets = sorted(set(int(x) for x in args.budgets.split(",")))
     if min(budgets)<1 or not 0<args.anchor_fraction<=1:
         raise ValueError("positive budgets and anchor_fraction in (0,1] required")
@@ -352,6 +527,9 @@ def run(args):
     advanced_rows, support_rows = [], []
     count_bank, trace_bank = [], []
     risk_prior = None
+    selected_config=None
+    focus_rows=[]
+    expected_sessions=len(dm.class_index_in_task)
 
     for session, ids in enumerate(dm.class_index_in_task):
         ids = np.asarray(ids)
@@ -384,6 +562,15 @@ def run(args):
             trace_bank.append(trace.to(t_new.device))
             if session==0:
                 risk_prior=trace_bank[0].mean().clamp_min(1e-8)
+        if session==0 and "m21" in suites:
+            way=len(dm.class_index_in_task[1]) if expected_sessions>1 else 5
+            selected_config,val_rows=pseudo_validate(st["images_features"],st["images_targets"],
+                t_new,w,configs,model,cfg,seed,args.val_episodes,way)
+            write_csv(out/"pseudo_validation.csv",val_rows)
+            (out/"selected_config.json").write_text(json.dumps(
+                {"selection_metric":"pseudo_validation_A_avg","selected":selected_config,
+                 "validation":val_rows[0]},indent=2),encoding="utf-8")
+            print("M21 selected using BASE TRAIN ONLY:",selected_config,val_rows[0],flush=True)
         del st, support
         t, v = torch.cat(ts), torch.cat(vs)
         if g is None:
@@ -760,6 +947,27 @@ def run(args):
                 alpha=(.2-.1*gates["risk"]+.1*gates["text_coverage"]).clamp(0,1)
                 adv("m19_joint",mix_scores(z@unit(p).T,graph_score,alpha),rank=kg,
                     alpha=.2,out_weight=.5*w,metric="score_mix")
+        if suites & focused:
+            active=configs if "m20" in suites else [selected_config]
+            for config,k,score in focus_scores(z,t,v,g,w,active):
+                cid=focus_id(config)
+                meta={**config,"config_id":cid,"rank":k}
+                rho,alpha=config["rho"],config["alpha"]
+                if "m20" in suites:
+                    name=("m20_projection" if alpha==1. else "m20_bimc" if rho==1. and alpha==0.
+                          else "m20_m9" if rho==1. else "m20_m14" if alpha==0. else "m20_joint")
+                    row=record(name,None,score,metric="score_mix",extra=meta)
+                    focus_rows.append(row)
+                if "m21" in suites and cid==focus_id(selected_config):
+                    row=record("m21_base_val_selected",None,score,metric="score_mix",extra=meta)
+                    focus_rows.append(row)
+        write_csv(out/"focus.csv",focus_rows)
+        summaries=summarize_rows(rows,expected_sessions)
+        write_csv(out/"summary.csv",summaries)
+        if session==expected_sessions-1:
+            for row in summaries:
+                if row["complete"] and row["experiment"] in ("bimc_core","m21_base_val_selected"):
+                    print("Final summary:",row["experiment"],{k:row[k] for k in ("A_base","A_navg","A_avg","Final_acc")},flush=True)
         write_csv(out/"advanced.csv",advanced_rows)
         write_csv(out/"class_diagnostics.csv",support_rows)
         write_csv(out/"improvements.csv",improve_rows)
@@ -779,7 +987,11 @@ def main():
     p.add_argument("--data_cfg")
     p.add_argument("--train_cfg")
     p.add_argument("--seed",type=int,default=None)
-    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9-m19,improve (M9-M13),advanced (M14-M19),all")
+    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9-m21,improve (M9-M13),advanced (M14-M19),focus (M20-M21),all")
+    p.add_argument("--focus_caps",default="32,64,128,full",help="Fixed rank caps (actual rank clipped to available rank)")
+    p.add_argument("--val_episodes",type=int,default=3,help="Base-only pseudo-incremental validation episodes")
+    p.add_argument("--summarize_csv",help="Summarize an existing accuracy.csv without running CLIP; legacy literal rank grouping")
+    p.add_argument("--expected_sessions",type=int,help="Number of sessions including base, required with --summarize_csv")
     p.add_argument("--improve_grid",default="0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1",help="M9 score mix alpha and M10 residual feature multiplier")
     p.add_argument("--budgets",default="64,128,200",help="M13 total subspace dimension budgets")
     p.add_argument("--anchor_fraction",type=float,default=.75,help="M13 fraction of dimension budget reserved initially for base directions")
@@ -793,6 +1005,17 @@ def main():
     args=p.parse_args()
     if args.self_test:
         self_test()
+        return
+    if args.summarize_csv:
+        if not args.expected_sessions or args.expected_sessions<1:
+            p.error("--expected_sessions is required with --summarize_csv")
+        source=Path(args.summarize_csv)
+        with source.open(newline="",encoding="utf-8") as f:
+            data=list(csv.DictReader(f))
+        result=summarize_rows(data,args.expected_sessions)
+        dest=source.with_name("summary_from_existing.csv")
+        write_csv(dest,result)
+        print("Legacy summary:",dest,"complete configurations:",sum(r["complete"] for r in result))
         return
     if not args.data_cfg or not args.train_cfg:
         p.error("--data_cfg and --train_cfg are required")
