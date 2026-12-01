@@ -22,6 +22,9 @@ ARMS={
     "D1_cross1_full_loo":("cross",1),
     "D2_cross4_full_loo":("cross",4),
     "D3_schedule_full_loo":("scheduled",4),
+    "E1_mix_uniform":("mix_uniform",4),
+    "E2_mix_global":("mix_global",4),
+    "E3_mix_router":("mix_router",4),
 }
 
 def records(raw,prefix):
@@ -30,7 +33,7 @@ def records(raw,prefix):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset",choices=["cifar100","cub200","miniimagenet"],default="cub200")
-    p.add_argument("--arms",nargs="+",choices=list(ARMS),default=[k for k in ARMS if k.startswith("D")])
+    p.add_argument("--arms",nargs="+",choices=list(ARMS),default=[k for k in ARMS if k.startswith("E")])
     p.add_argument("--seed",type=int,default=1)
     p.add_argument("--epochs",type=int,default=20)
     p.add_argument("--episodes",type=int,default=80)
@@ -40,11 +43,13 @@ def main():
     p.add_argument("--base-draws",type=int,default=4)
     p.add_argument("--lr",type=float,default=1e-4)
     p.add_argument("--strength",type=float,default=.25)
+    p.add_argument("--mix-schedule",choices=["uniform","scheduled"],default="scheduled")
+    p.add_argument("--mix-fusion",choices=["support","full_loo"],default="full_loo")
     p.add_argument("--kappa",type=float,default=10.)
     p.add_argument("--memory-rate",type=float,default=.5)
     p.add_argument("--no-ensemble",action="store_true")
     p.add_argument("--no-swanlab",action="store_true")
-    p.add_argument("--output-dir",default="output/m1_crossmodal_full_loo")
+    p.add_argument("--output-dir",default="output/m1_mixture_of_loops")
     a=p.parse_args()
     folder=ROOT/a.output_dir/a.dataset/("seed_%d_"%a.seed+datetime.now().strftime("%Y%m%d_%H%M%S_%f"))
     folder.mkdir(parents=True)
@@ -53,8 +58,8 @@ def main():
     print("Results directory:",folder,flush=True)
     for arm in a.arms:
         mode,loops=ARMS[arm]
-        fusion_mode="full_loo" if arm.startswith("D") else "support"
-        opts=dict(M1_MODE=mode,M1_FUSION_VISUAL=fusion_mode,VDT_LOOP_STEPS=loops,VDT_EPOCHS=a.epochs,VDT_LR=a.lr,
+        fusion_mode=a.mix_fusion if arm.startswith("E") else ("full_loo" if arm.startswith("D") else "support")
+        opts=dict(M1_MODE=mode,M1_FUSION_VISUAL=fusion_mode,M1_MIX_SCHEDULE=a.mix_schedule,VDT_LOOP_STEPS=loops,VDT_EPOCHS=a.epochs,VDT_LR=a.lr,
             M1_EPISODES=a.episodes,M1_SUPPORT=a.support,M1_BASE_SUPPORT=a.base_support,
             M1_QUERY=a.query,M1_BASE_DRAWS=a.base_draws,M1_CROSS_STRENGTH=a.strength,
             M1_KAPPA=a.kappa,M1_MEMORY_RATE=a.memory_rate)
@@ -90,6 +95,10 @@ def main():
             forgetting=forget[-1].get("forgetting") if forget else None,
             base_gate=cross[0].get("gate_mean") if cross else None,
             last_gate=cross[-1].get("gate_mean") if cross else None,
+            base_mix_weights=cross[0].get("mixture_mean") if cross else None,
+            last_mix_weights=cross[-1].get("mixture_mean") if cross else None,
+            base_first_last_cosine=cross[0].get("first_last_cosine") if cross else None,
+            last_first_last_cosine=cross[-1].get("first_last_cosine") if cross else None,
             session_acc=acc,log=str(log))
         rows.append(row)
         (folder/"results.json").write_text(json.dumps(rows,indent=2))

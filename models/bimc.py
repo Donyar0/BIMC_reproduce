@@ -54,7 +54,7 @@ class BiMC(nn.Module):
         else:
             self.text_adapter=CrossModalLoop(**args,mode=c.M1_MODE,
                 strength=c.M1_CROSS_STRENGTH,kappa=c.M1_KAPPA,
-                memory_rate=c.M1_MEMORY_RATE).to(self.device)
+                memory_rate=c.M1_MEMORY_RATE,mix_schedule=c.M1_MIX_SCHEDULE).to(self.device)
         self.text_adapter_trained = False
         print("M1 | trainable adapter parameters={}".format(
             sum(p.numel() for p in self.text_adapter.parameters())))

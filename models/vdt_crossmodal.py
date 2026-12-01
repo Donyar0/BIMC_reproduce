@@ -5,18 +5,23 @@ from torch import nn
 from torch.nn import functional as F
 from models.vdt_loop import LoopTextAdapter, pack_description_bank
 from models.vdt_objective import linear_adapter_ce, support_feature_moments
+from models.vdt_mixture import LoopMixer
 
 
 class CrossModalLoop(LoopTextAdapter):
     def __init__(self, embed_dim=512, hidden=128, heads=4, loops=4,
                  ratio=.2, dropout=.1, mode="cross", strength=.25,
-                 kappa=10., memory_rate=.5):
+                 kappa=10., memory_rate=.5, mix_schedule="scheduled"):
         super().__init__(embed_dim,hidden,heads,loops,ratio,dropout)
-        if mode not in ("episodic_text","cross","scheduled","gated","memory"):
+        if mode not in ("episodic_text","cross","scheduled","gated","memory","mix_uniform","mix_global","mix_router"):
             raise ValueError("Invalid cross-modal mode")
         if strength<0 or kappa<0 or not 0<memory_rate<=1:
             raise ValueError("Invalid visual injection settings")
         self.mode=mode
+        if mix_schedule not in ("uniform","scheduled"):
+            raise ValueError("Invalid mixture schedule")
+        self.mix_schedule=mix_schedule
+        self.mixer=LoopMixer(loops,mode[4:]) if mode.startswith("mix_") else None
         self.strength=float(strength)
         self.kappa=float(kappa)
         self.memory_rate=float(memory_rate)
@@ -50,6 +55,7 @@ class CrossModalLoop(LoopTextAdapter):
         h=x
         memory=None
         weights=[]
+        candidates=[]
         for l in range(self.loops):
             u=self.block(self.down(self.in_norm(h)),src_key_padding_mask=~valid_mask)
             r=self.cross(self.cross_norm(u),keys,keys,need_weights=False)[0]
@@ -57,15 +63,27 @@ class CrossModalLoop(LoopTextAdapter):
                 memory=r if memory is None else (1-self.memory_rate)*memory+self.memory_rate*r
                 r=memory
             # Same mean coefficient for uniform and increasing schedules.
-            w=self.strength*2*(l+1)/(self.loops+1) if self.mode in ("scheduled","gated","memory") else self.strength
+            scheduled=self.mode in ("scheduled","gated","memory") or (self.mixer is not None and self.mix_schedule=="scheduled")
+            w=self.strength*2*(l+1)/(self.loops+1) if scheduled else self.strength
             weights.append(w)
             update=(self.up(u)+w*gate[:,None,None]*self.cross_up(r))/self.scale
             h=F.normalize(self.out_norm((1-self.ratio)*x+self.ratio*update),dim=-1)
             h=h.masked_fill(~valid_mask.unsqueeze(-1),0.)
-        out=F.normalize(h.sum(1)/valid_mask.sum(1,keepdim=True),dim=-1)
+            if self.mixer is not None:
+                candidates.append(F.normalize(h.sum(1)/valid_mask.sum(1,keepdim=True),dim=-1))
+        mix_weights=None
+        if self.mixer is None:
+            out=F.normalize(h.sum(1)/valid_mask.sum(1,keepdim=True),dim=-1)
+        else:
+            out,mix_weights=self.mixer(torch.stack(candidates,dim=1),x,v,valid_mask)
         if return_info:
-            return out,{"gate_mean":float(gate.mean().detach()),"loop_weights":weights,
-                        "agreement_mean":float(agreement.mean().detach()),"support_count":k}
+            info={"gate_mean":float(gate.mean().detach()),"loop_weights":weights,
+                  "agreement_mean":float(agreement.mean().detach()),"support_count":k}
+            if mix_weights is not None:
+                info["mixture_weights"]=mix_weights.detach().cpu().tolist()
+                cand=torch.stack(candidates,dim=1)
+                info["first_last_cosine"]=float(F.cosine_similarity(cand[:,0],cand[:,-1],dim=-1).mean())
+            return out,info
         return out
 
 
@@ -170,8 +188,15 @@ def current_text_prototypes(adapter,state,cfg,seed,session):
         t,info=adapter(packed,mask,x[idx],return_info=True)
         out.append(t)
         infos.append(info)
-    print("M1_CROSS_JSON:"+json.dumps({"session":session,"mode":adapter.mode,"draws":draws,
+    info={"session":session,"mode":adapter.mode,"draws":draws,
           "support_count":count,"gate_mean":sum(i["gate_mean"] for i in infos)/draws,
           "agreement_mean":sum(i["agreement_mean"] for i in infos)/draws,
-          "loop_weights":infos[0]["loop_weights"]},sort_keys=True))
+          "loop_weights":infos[0]["loop_weights"]}
+    if "mixture_weights" in infos[0]:
+        w=torch.tensor([i["mixture_weights"] for i in infos]).mean(0)
+        info.update(class_ids=classes.cpu().tolist(),mixture_weights=w.tolist(),
+                    mixture_mean=w.mean(0).tolist(),mixture_std=w.std(0,unbiased=False).tolist(),
+                    mixture_entropy=float(-(w*w.clamp_min(1e-8).log()).sum(1).mean()),
+                    first_last_cosine=sum(i["first_last_cosine"] for i in infos)/draws)
+    print("M1_CROSS_JSON:"+json.dumps(info,sort_keys=True))
     return F.normalize(torch.stack(out).mean(0),dim=-1),classes
