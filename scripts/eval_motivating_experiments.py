@@ -291,6 +291,8 @@ def self_test():
     risk=prototype_risk(counts,traces,traces.mean())
     assert torch.isfinite(relative_gate(risk,risk.median())).all()
     torch.testing.assert_close(coverage_gap(t,q),torch.zeros(len(t)),atol=1e-6,rtol=0)
+    # Regression guard: a conditional local assignment must not shadow project().
+    assert "project" not in run.__code__.co_varnames + run.__code__.co_cellvars
     print("Synthetic decomposition, subspace and M9-M19 checks passed.")
 
 
@@ -472,8 +474,8 @@ def run(args):
             _, s, vh = torch.linalg.svd(t, full_matrices=False)
             rank = int((s > s.max()*1e-6).sum())
             q = vh[:rank].T
-            project = lambda x: (x@q)@q.T
-            zp, vp = project(z), project(v)
+            # Reuse the module-level projection helper; do not shadow it in run().
+            zp, vp = project(z,q), project(v,q)
             zo, vo = z-zp, v-vp
             record("visual_in_text_span",None,unit(zp)@unit(vp).T,metric="cosine")
             ortho_score = unit(zo)@unit(vo).T
