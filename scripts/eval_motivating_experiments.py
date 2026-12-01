@@ -172,11 +172,23 @@ def run(args):
 
         def record(name, p, score, a=None, b=None, metric="cosine"):
             pred = score.argmax(-1)
+            if score.shape[1] > 1:
+                target_score = score.gather(1,y[:,None]).squeeze(1)
+                top = score.topk(2,dim=1)
+                competitor = torch.where(top.indices[:,0]==y,top.values[:,1],top.values[:,0])
+                margin = target_score-competitor
+                margin_all = float(margin.mean())
+                margin_base = float(margin[y<base].mean()) if (y<base).any() else None
+                margin_inc = float(margin[y>=base].mean()) if (y>=base).any() else None
+            else:
+                margin_all = margin_base = margin_inc = None
             row = {"session":session,"experiment":name,"metric":metric,"a":a,"b":b,
                    "mean_cos_to_visual":float((unit(p)*unit(v)).sum(-1).mean()) if p is not None else None,
                    "mean_cos_to_visual_base":float((unit(p[:base])*unit(v[:base])).sum(-1).mean()) if p is not None else None,
                    "mean_cos_to_visual_incremental":float((unit(p[base:])*unit(v[base:])).sum(-1).mean()) if p is not None and session else None,
                    "mean_l2_to_visual":float((p-v).norm(dim=-1).mean()) if p is not None else None,
+                   "rms_move_from_text":float((p-t).square().sum(-1).mean().sqrt()) if p is not None else None,
+                   "margin_all":margin_all,"margin_base":margin_base,"margin_incremental":margin_inc,
                    "corrected_vs_bimc":int(((pred==y)&(ref!=y)).sum()),
                    "broken_vs_bimc":int(((pred!=y)&(ref==y)).sum()),
                    **rates(pred,y,base,current)}
@@ -197,6 +209,15 @@ def run(args):
                 if args.factorial:
                     for j in grid:
                         eval_p("factorial",classifier(t,g,r,k,j),k,j)
+            # Match RMS displacement in the original embedding coordinates.
+            # Use only support-derived g,r; never optimize coefficients on query labels.
+            ng, nr = float(g.norm()), float(r.square().sum(-1).mean().sqrt())
+            if min(ng,nr) > 1e-12:
+                for k in grid:
+                    a = k*min(ng,nr)/ng
+                    b = k*min(ng,nr)/nr
+                    eval_p("equal_move_shared",classifier(t,g,r,a,0.),a,0.)
+                    eval_p("equal_move_class",classifier(t,g,r,0.,b),0.,b)
             # Exact consistency: full alignment at original coefficient equals BiMC core.
             torch.testing.assert_close(classifier(t,g,r,w,w),full,atol=1e-6,rtol=1e-5)
         if "residual" in suites:
