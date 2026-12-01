@@ -730,7 +730,16 @@ def run(args):
                 proj=projected_scores(z,v,q_fixed)
                 kg=min(k,graphs[5].shape[1])
                 graph_score=projected_scores(z,v,graphs[5][:,:kg])
+                local=local_bases(t,10)
+                kl=min(8,local.shape[-1],q_center.shape[1]) if local is not None else 0
+                local_score=local_projected_scores(z,v,local,kl) if kl else None
+                local_control=projected_scores(z,v,q_center[:,:kl]) if kl else None
                 for a in (.1,.2,.3,.5):
+                    if kl:
+                        adv("m19_local_mix",mix_scores(bimc_score,local_score,a),
+                            rank=kl,alpha=a,metric="score_mix")
+                        adv("m19_local_rank_control",mix_scores(bimc_score,local_control,a),
+                            rank=kl,alpha=a,metric="score_mix")
                     adv("m19_m9_control",mix_scores(bimc_score,proj,a),rank=k,alpha=a,metric="score_mix")
                     adv("m19_graph_mix",mix_scores(bimc_score,graph_score,a),rank=kg,alpha=a,metric="score_mix")
                     adv("m19_graph_rank_control",mix_scores(bimc_score,projected_scores(z,v,q_seen[:,:kg]),a),
