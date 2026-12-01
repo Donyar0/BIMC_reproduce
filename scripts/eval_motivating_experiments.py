@@ -517,6 +517,282 @@ def margin_diagnostic(z,p0,p1,y,base):
     return out
 
 
+# M25-M28: single-classifier replacements, not BiMC ensemble extensions.
+def distribution_prior(x,y,ids):
+    """Base-only pooled within-class covariance and per-class support counts."""
+    x=unit(x)
+    y=y.to(x.device).reshape(-1)
+    counts=[]
+    scatter=x.new_zeros((x.shape[1],x.shape[1]))
+    dof=0
+    for cls in ids:
+        xc=x[y==int(cls)]
+        if not len(xc):
+            raise ValueError("Missing class in support")
+        counts.append(len(xc))
+        centered=xc-xc.mean(0)
+        scatter+=centered.T@centered
+        dof+=len(xc)-1
+    return scatter/max(dof,1),x.new_tensor(counts)
+
+
+def distribution_counts(y,ids,device):
+    y=y.to(device).reshape(-1)
+    counts=torch.stack([(y==int(cls)).sum() for cls in ids]).float()
+    if (counts<1).any():
+        raise ValueError("Missing class in support")
+    return counts
+
+
+def residual_visual_basis(q,base_v,extra):
+    """Add directions of frozen base visual class means outside current text span."""
+    if not extra or q.shape[1]==q.shape[0]:
+        return q
+    a=base_v-base_v.mean(0,keepdim=True)
+    r=a-project(a,q)
+    _,s,vh=torch.linalg.svd(r,full_matrices=False)
+    rank=int((s>a.norm().clamp_min(1e-8)*1e-6).sum())
+    k=min(extra,rank,q.shape[0]-q.shape[1])
+    if not k:
+        return q
+    basis=vh[:k].T
+    basis=basis-q@(q.T@basis)
+    basis,_=torch.linalg.qr(basis,mode="reduced")
+    return torch.cat((q,basis),dim=1)
+
+
+def random_residual_basis(q,extra,seed):
+    k=min(extra,q.shape[0]-q.shape[1])
+    if k<=0:
+        return q
+    gen=torch.Generator(device="cpu").manual_seed(seed+25031)
+    a=torch.randn(q.shape[0],k,generator=gen).to(q.device)
+    a=a-q@(q.T@a)
+    basis,_=torch.linalg.qr(a,mode="reduced")
+    return torch.cat((q,basis),dim=1)
+
+
+def reliability_visual_proto(t,v,g,q,cov,counts,base,strength,mode="block"):
+    """Empirical residual shrinkage toward text + shared gap, not BiMC beta fusion.
+    Base prototypes stay visual and unchanged. Pooled trace/count is an
+    approximate estimation-noise proxy after normalization/visual calibration.
+    Base residual energy estimates prior signal; no test labels are used.
+    """
+    r=v-t-g
+    rin=project(r,q)
+    rout=r-rin
+    trace=cov.trace().clamp_min(0)
+    trace_in=torch.minimum((q*(cov@q)).sum().clamp_min(0),trace)
+    trace_out=(trace-trace_in).clamp_min(0)
+    def factor(component,noise):
+        signal=component[:base].square().sum(-1).mean()
+        signal=(signal-noise*(1/counts[:base]).mean()).clamp_min(1e-10)
+        return signal/(signal+strength*noise/counts.clamp_min(1))
+    if mode=="isotropic":
+        si=so=factor(r,trace)
+    else:
+        si=factor(rin,trace_in)
+        so=factor(rout,trace_out)
+    si=si.clone()
+    so=so.clone()
+    si[:base]=1.
+    so[:base]=1.
+    p=t+g+si[:,None]*rin+so[:,None]*rout
+    p[:base]=v[:base]
+    return p,si,so
+
+
+def covariance_spectrum(cov,q=None):
+    """Full covariance or block diagonal covariance in semantic/complement space."""
+    cov=(cov+cov.T)*.5
+    if q is None:
+        eigen,basis=torch.linalg.eigh(cov)
+        return basis,eigen.clamp_min(0),cov.shape[0]
+    basis=torch.linalg.qr(q,mode="complete")[0]
+    k=q.shape[1]
+    blocks,vals=[],[]
+    for b in (basis[:,:k],basis[:,k:]):
+        if b.shape[1]==0:
+            continue
+        block=b.T@cov@b
+        eigen,u=torch.linalg.eigh((block+block.T)*.5)
+        blocks.append(b@u)
+        vals.append(eigen.clamp_min(0))
+    return torch.cat(blocks,dim=1),torch.cat(vals),k
+
+
+def distribution_metric(z,p,spectrum,ridge,complement=1.):
+    """ONE cosine metric after a shared linear transform; no score fusion."""
+    basis,values,k=spectrum
+    scale=values.mean().clamp_min(1e-10)
+    weights=((1-ridge)*values+ridge*scale).clamp_min(1e-10).rsqrt()
+    weights=weights.clone()
+    weights[k:]*=complement
+    return unit((z@basis)*weights)@unit((p@basis)*weights).T
+
+
+def distribution_candidates():
+    result=[]
+    for extra in (16,32):
+        for retain in (0.,.25,.5):
+            result.append(("m25",{"extra":extra,"retain":retain}))
+    for strength in (.5,1.,2.,4.):
+        result.append(("m26",{"strength":strength}))
+    for ridge in (.1,.5,.9):
+        result.append(("m27",{"ridge":ridge}))
+    for strength in (1.,4.):
+        for ridge in (.1,.5):
+            for retain in (.25,.5):
+                result.append(("m28",{"extra":32,"strength":strength,"ridge":ridge,"retain":retain}))
+    return result
+
+
+def distribution_id(params):
+    return "|".join("%s=%s"%(k,params[k]) for k in sorted(params)) or "fixed"
+
+
+def distribution_scores(z,t,v,g,w,counts,base,cov,cap,candidates,seed,controls=False):
+    qfull=span_basis(t)
+    q=qfull[:,:min(cap,qfull.shape[1])]
+    core=(1-w)*t+w*v
+    hybrids,spectra,denoised={}, {}, {}
+    def hybrid(extra):
+        if extra not in hybrids:
+            hybrids[extra]=residual_visual_basis(q,v[:base],extra)
+        return hybrids[extra]
+    def shrunk(strength,mode="block"):
+        key=(strength,mode)
+        if key not in denoised:
+            denoised[key]=reliability_visual_proto(t,v,g,q,cov,counts,base,strength,mode)
+        return denoised[key]
+    def spec(extra,global_metric=False):
+        key="global" if global_metric else extra
+        if key not in spectra:
+            spectra[key]=covariance_spectrum(cov,None if global_metric else (q if extra==0 else hybrid(extra)))
+        return spectra[key]
+    def space_score(p,basis,retain):
+        return soft_projection_scores(z,p,basis,retain)
+    for family,params in candidates:
+        if family=="m25":
+            ex,retain=params["extra"],params["retain"]
+            h=hybrid(ex)
+            yield "m25_hybrid_single",params,space_score(v,h,retain),v,{"rank":h.shape[1]}
+            if controls:
+                random_q=random_residual_basis(q,h.shape[1]-q.shape[1],seed)
+                yield "m25_text_only",params,space_score(v,q,retain),v,{"rank":q.shape[1]}
+                yield "m25_random_rank_control",params,space_score(v,random_q,retain),v,{"rank":random_q.shape[1]}
+                same_rank=qfull[:,:min(h.shape[1],qfull.shape[1])]
+                yield "m25_text_rank_control",params,space_score(v,same_rank,retain),v,{"rank":same_rank.shape[1]}
+                yield "m25_original_fusion_control",params,space_score(core,h,retain),core,{"rank":h.shape[1]}
+        elif family=="m26":
+            strength=params["strength"]
+            p,si,so=shrunk(strength)
+            meta={"rank":q.shape[1],"mean_shrink_in_base":float(si[:base].mean()),
+                  "mean_shrink_out_base":float(so[:base].mean()),
+                  "mean_shrink_in_novel":float(si[base:].mean()) if len(t)>base else None,
+                  "mean_shrink_out_novel":float(so[base:].mean()) if len(t)>base else None}
+            yield "m26_reliability_single",params,z@unit(p).T,p,meta
+            if controls:
+                pi,_,_=shrunk(strength,"isotropic")
+                yield "m26_isotropic_control",params,z@unit(pi).T,pi,{"rank":q.shape[1]}
+                r=v-t-g
+                fixed=t+g+project(r,q)+.5*(r-project(r,q))
+                novel_fixed=fixed.clone()
+                novel_fixed[:base]=v[:base]
+                yield "m26_uniform_fixed_control",params,z@unit(fixed).T,fixed,{"rank":q.shape[1]}
+                yield "m26_novel_only_fixed_control",params,z@unit(novel_fixed).T,novel_fixed,{"rank":q.shape[1]}
+                # Same reliability factors with original beta mixing; diagnostic only.
+                fused=(1-w)*t+w*p
+                yield "m26_original_fusion_control",params,z@unit(fused).T,fused,meta
+        elif family=="m27":
+            ridge=params["ridge"]
+            yield "m27_block_covariance_single",params,distribution_metric(z,v,spec(0),ridge),v,{"rank":q.shape[1]}
+            if controls:
+                yield "m27_global_covariance_control",params,distribution_metric(z,v,spec(0,True),ridge),v,{"rank":v.shape[1]}
+                yield "m27_original_fusion_control",params,distribution_metric(z,core,spec(0),ridge),core,{"rank":q.shape[1]}
+        elif family=="m28":
+            ex,strength,ridge,retain=params["extra"],params["strength"],params["ridge"],params["retain"]
+            p,si,so=shrunk(strength)
+            h=hybrid(ex)
+            yield "m28_joint_single",params,distribution_metric(z,p,spec(ex),ridge,retain),p,{"rank":h.shape[1]}
+            if controls:
+                # Matched 2x2x2 ablations: semantic vs hybrid space, visual vs
+                # reliability prototype, unweighted vs covariance metric.
+                # Same retain/ridge/strength across all eight configurations.
+                for use_hybrid in (False,True):
+                    for use_denoise in (False,True):
+                        for use_metric in (False,True):
+                            name="m28_ablation_h%d_d%d_c%d"%(use_hybrid,use_denoise,use_metric)
+                            proto=p if use_denoise else v
+                            basis=h if use_hybrid else q
+                            score=(distribution_metric(z,proto,spec(ex if use_hybrid else 0),ridge,retain)
+                                   if use_metric else space_score(proto,basis,retain))
+                            yield name,params,score,proto,{"rank":basis.shape[1]}
+                yield "m28_original_fusion_control",params,distribution_metric(z,core,spec(ex),ridge,retain),core,{"rank":h.shape[1]}
+
+
+def distribution_validate(x,y,t,w,model,cfg,seed,episodes,way,cap,candidates):
+    """Base TRAIN only pseudo-FSCIL; priors estimated from pseudo-base train."""
+    x=unit(x)
+    y=y.to(x.device).reshape(-1)
+    num=len(t)
+    nb=max(1,min(num-1,int(.6*num)))
+    totals={(family,distribution_id(params)):[] for family,params in candidates}
+    family_by_name={"m25_hybrid_single":"m25","m26_reliability_single":"m26",
+                    "m27_block_covariance_single":"m27","m28_joint_single":"m28"}
+    for ep in range(episodes):
+        gen=torch.Generator(device="cpu").manual_seed(seed+28101+ep)
+        order=torch.randperm(num,generator=gen).tolist()
+        train_x,train_y,means,counts,test_x,test_y=[],[],[],[],[],[]
+        for new,old in enumerate(order):
+            pool=x[y==old]
+            if len(pool)<6:
+                raise ValueError("Validation needs >=6 training samples per class")
+            perm=torch.randperm(len(pool),generator=gen).to(x.device)
+            holdout=min(20,len(pool)-5,max(1,len(pool)//5))
+            val=pool[perm[:holdout]]
+            train=pool[perm[holdout:]]
+            if new>=nb:
+                train=train[:5]
+            else:
+                train_x.append(train)
+                train_y.append(torch.full((len(train),),new,device=x.device,dtype=torch.long))
+            counts.append(len(train))
+            means.append(unit(train.mean(0,keepdim=True)))
+            test_x.append(val)
+            test_y.append(torch.full((len(val),),new,device=x.device,dtype=torch.long))
+        cov,_=distribution_prior(torch.cat(train_x),torch.cat(train_y),range(nb))
+        te=t[order]
+        ve=torch.cat(means)
+        if cfg.TRAINER.BiMC.VISION_CALIBRATION:
+            ve=torch.cat((ve[:nb],model.soft_calibration(ve[:nb],ve[nb:])),0)
+        g=(ve[:nb]-te[:nb]).mean(0,keepdim=True)
+        ns=x.new_tensor(counts)
+        steps=[nb]+list(range(nb+way,num,way))+[num]
+        scores={(family,distribution_id(params)):[] for family,params in candidates}
+        for end in steps:
+            z=torch.cat(test_x[:end])
+            labels=torch.cat(test_y[:end])
+            for name,params,score,_,_ in distribution_scores(z,te[:end],ve[:end],g,w,ns[:end],nb,cov,cap,candidates,seed):
+                scores[(family_by_name[name],distribution_id(params))].append(
+                    100*float((score.argmax(-1)==labels).float().mean()))
+        for key,acc in scores.items():
+            totals[key].append((acc[0],sum(acc[1:])/len(acc[1:]),sum(acc)/len(acc)))
+        print("Distribution pseudo-validation episode",ep+1,"/",episodes,flush=True)
+    rows,selected=[],[]
+    for family,params in candidates:
+        arr=totals[(family,distribution_id(params))]
+        rows.append({"family":family,"config_id":distribution_id(params),**params,
+                     "A_base":sum(a[0] for a in arr)/len(arr),
+                     "A_navg":sum(a[1] for a in arr)/len(arr),
+                     "A_avg":sum(a[2] for a in arr)/len(arr)})
+    rows.sort(key=lambda r:(r["family"],-r["A_avg"],-r["A_navg"],r["config_id"]))
+    for family in sorted(set(f for f,p in candidates)):
+        best=next(row for row in rows if row["family"]==family)
+        selected.append(next((f,p) for f,p in candidates if f==family and distribution_id(p)==best["config_id"]))
+    return selected,rows
+
+
 def self_test():
     torch.manual_seed(7)
     t, v, z = unit(torch.randn(6, 12)), unit(torch.randn(6, 12)), unit(torch.randn(20, 12))
@@ -587,7 +863,26 @@ def self_test():
     assert pair["disagree_pct"]==0 and pair["oracle_acc"]==pair["acc0"]
     diag=margin_diagnostic(z,v,v,torch.arange(len(z))%len(v),3)
     assert all(abs(row["margin_change_movement"]+row["margin_change_normalization"])<1e-6 for row in diag)
-    print("Synthetic decomposition, subspace, M9-M24 and metric checks passed.")
+    # M25-M28: orthogonal hybrid, exact base preservation, isotropic limit,
+    # and finite single-score output; candidate predictions independent of beta.
+    cov=torch.eye(z.shape[1])*.05
+    counts=torch.tensor([100.,100.,100.,5.,5.,5.])
+    qq=span_basis(t)
+    h=residual_visual_basis(qq,v[:3],2)
+    torch.testing.assert_close(h.T@h,torch.eye(h.shape[1]),atol=1e-5,rtol=1e-5)
+    p,si,so=reliability_visual_proto(t,v,g,qq,cov,counts,3,1.)
+    torch.testing.assert_close(p[:3],v[:3])
+    assert ((si>=0)&(si<=1)&(so>=0)&(so<=1)).all()
+    torch.testing.assert_close(distribution_metric(z,v,covariance_spectrum(cov,qq),.5),z@v.T,atol=1e-5,rtol=1e-5)
+    selected=[("m25",{"extra":2,"retain":.25}),("m26",{"strength":1.}),
+              ("m27",{"ridge":.5}),("m28",{"extra":2,"strength":1.,"ridge":.5,"retain":.25})]
+    one=list(distribution_scores(z,t,v,g,.4,counts,3,cov,4,selected,7,controls=False))
+    two=list(distribution_scores(z,t,v,g,.8,counts,3,cov,4,selected,7,controls=False))
+    for a,b in zip(one,two):
+        torch.testing.assert_close(a[2],b[2])
+    for _,_,score,_,_ in distribution_scores(z,t,v,g,.4,counts,3,cov,4,selected,7,controls=True):
+        assert score.shape==(len(z),len(v)) and torch.isfinite(score).all()
+    print("Synthetic decomposition, subspace, M9-M28 and metric checks passed.")
 
 
 @torch.no_grad()
@@ -609,6 +904,11 @@ def run(args):
     advanced = {"m14","m15","m16","m17","m18","m19"}
     focused={"m20","m21"}
     diagnostic={"m22","m23","m24"}
+    dist_suites={"m25","m26","m27","m28"}
+    if "distribution" in suites:
+        suites=(suites-{"distribution"})|dist_suites
+    if args.dist_rank<1:
+        raise ValueError("dist_rank must be positive")
     if "diagnose" in suites:
         suites=(suites-{"diagnose"})|diagnostic
     if args.diag_repeats<1 or args.diag_rank<1 or not 0<=args.diag_rho<=1 or not 0<=args.diag_alpha<=1:
@@ -631,9 +931,9 @@ def run(args):
     if "improve" in suites:
         suites = (suites-{"improve"}) | improvements
     if "all" in suites:
-        suites = {"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused | diagnostic
-    if not suites <= ({"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused | diagnostic) or not suites:
-        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m24,improve,advanced,focus,diagnose or all")
+        suites = {"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused | diagnostic | dist_suites
+    if not suites <= ({"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused | diagnostic | dist_suites) or not suites:
+        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m28,improve,advanced,focus,diagnose,distribution or all")
     budgets = sorted(set(int(x) for x in args.budgets.split(",")))
     if min(budgets)<1 or not 0<args.anchor_fraction<=1:
         raise ValueError("positive budgets and anchor_fraction in (0,1] required")
@@ -671,6 +971,10 @@ def run(args):
     energy_rows, margin_rows, pair_rows=[],[],[]
     cov_sum=None
     description_bank,description_label_bank=[],[]
+    dist_counts=[]
+    dist_cov=None
+    dist_selected=[]
+    dist_rows=[]
 
     for session, ids in enumerate(dm.class_index_in_task):
         ids = np.asarray(ids)
@@ -715,11 +1019,25 @@ def run(args):
         if session==0 and "m22" in suites:
             energy_rows=energy_diagnostic(st["images_features"],st["images_targets"],t_new,seed,args.diag_repeats)
             write_csv(out/"m22_energy.csv",energy_rows)
-        if "m24" in suites:
+        if "m24" in suites or suites & dist_suites:
             cov_current=st["cov_image"].float()*len(ids)
             cov_sum=cov_current if cov_sum is None else cov_sum+cov_current
             description_bank.append(st["description_features"].float())
             description_label_bank.append(st["description_targets"])
+        if suites & dist_suites:
+            dist_counts.append(distribution_counts(st["images_targets"],ids,t_new.device))
+            if session==0:
+                dist_cov,_=distribution_prior(st["images_features"],st["images_targets"],ids)
+                candidates=[(family,params) for family,params in distribution_candidates() if family in suites]
+                way=len(dm.class_index_in_task[1]) if expected_sessions>1 else 5
+                dist_selected,val=distribution_validate(st["images_features"],st["images_targets"],
+                    t_new,w,model,cfg,seed,args.val_episodes,way,args.dist_rank,candidates)
+                write_csv(out/"distribution_validation.csv",val)
+                (out/"distribution_selected.json").write_text(json.dumps(
+                    {"selection_metric":"base_train_pseudo_A_avg","rank_cap":args.dist_rank,
+                     "selected":dict(dist_selected),"candidate_ensemble":False,
+                     "candidate_bimc_beta_fusion":False},indent=2),encoding="utf-8")
+                print("M25-M28 selected on base train ONLY:",dist_selected,flush=True)
         del st, support
         t, v = torch.cat(ts), torch.cat(vs)
         if g is None:
@@ -1144,6 +1462,27 @@ def run(args):
                                  ("dagger_vs_projection",dagger,projection),("dagger_vs_joint",dagger,joint),
                                  ("core_vs_cov_mask",score0,cov_only),("core_vs_nn_mask",score0,nn_only)):
                     pair_rows.extend({"session":session,"comparison":name,**row} for row in pair_diagnostic(a,b,y,base))
+        if suites & dist_suites:
+            # Original BiMC dagger is evaluated only as an isolated benchmark.
+            # Neither these scores nor BiMC beta fusion enter proposed methods.
+            core_score=z@unit(full).T
+            cov_score=covariance_scores(z,v,cov_sum/len(t))
+            nn_score=description_scores(z,torch.cat(description_bank),torch.cat(description_label_bank),len(t))
+            dagger=masked_ensemble(core_score,cov_score,nn_score,base,float(cfg.DATASET.ENSEMBLE_ALPHA))
+            for name,p,score in (("dist_baseline_visual",v,z@unit(v).T),
+                                 ("dist_baseline_text",t,z@unit(t).T),
+                                 ("dist_baseline_bimc",full,core_score),
+                                 ("dist_baseline_bimc_dagger",None,dagger)):
+                dist_rows.append(record(name,p,score,metric="probability" if name.endswith("dagger") else "cosine",
+                    extra={"config_id":"fixed","original_ensemble":name.endswith("dagger"),
+                           "original_beta_fusion":name in ("dist_baseline_bimc","dist_baseline_bimc_dagger")}))
+            for name,params,score,proto,meta in distribution_scores(
+                z,t,v,g,w,torch.cat(dist_counts),base,dist_cov,args.dist_rank,dist_selected,seed,controls=True):
+                dist_rows.append(record(name,proto,score,metric="single_cosine",
+                    extra={**params,**meta,"config_id":distribution_id(params),
+                           "original_ensemble":False,"original_beta_fusion":name.endswith("original_fusion_control")}))
+            write_csv(out/"distribution.csv",dist_rows)
+            write_csv(out/"distribution_summary.csv",summarize_rows(dist_rows,expected_sessions))
         write_csv(out/"m23_margins.csv",margin_rows)
         write_csv(out/"m24_complementarity.csv",pair_rows)
         write_csv(out/"focus.csv",focus_rows)
@@ -1172,7 +1511,8 @@ def main():
     p.add_argument("--data_cfg")
     p.add_argument("--train_cfg")
     p.add_argument("--seed",type=int,default=None)
-    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9-m24,improve (M9-M13),advanced (M14-M19),focus (M20-M21),diagnose (M22-M24),all")
+    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9-m28,improve (M9-M13),advanced (M14-M19),focus (M20-M21),diagnose (M22-M24),distribution (M25-M28),all")
+    p.add_argument("--dist_rank",type=int,default=64,help="Dynamic text basis rank cap for M25-M28")
     p.add_argument("--diag_rank",type=int,default=64,help="Fixed rank cap for M23/M24")
     p.add_argument("--diag_rho",type=float,default=.5,help="Fixed outside-offset retention fraction")
     p.add_argument("--diag_alpha",type=float,default=.2,help="Fixed projection score weight")
