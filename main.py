@@ -108,6 +108,8 @@ def extend_cfg(cfg):
     cfg.FLOW.LR = 0.0002
     cfg.FLOW.WEIGHT_DECAY = 0.0001
     cfg.FLOW.BLOCKS = 24
+    cfg.FLOW.SHARED = False
+    cfg.FLOW.FEATURE_CACHE = ''
     cfg.FLOW.HIDDEN = 0
     cfg.FLOW.TARGET = 'prototype'
     cfg.FLOW.STEPS = 8
@@ -134,13 +136,14 @@ def extend_cfg(cfg):
     cfg.LORA.LR = 0.0002
     cfg.LORA.WEIGHT_DECAY = 0.0001
     cfg.LORA.ANCHOR_WEIGHT = 0.1
+    cfg.LORA.REUSE_RUN = ''
 
 
 
 
     
 
-def setup_cfg(dataset_cfg_file, method_cfg_file):
+def setup_cfg(dataset_cfg_file, method_cfg_file, opts=None):
     cfg = CN()
     extend_cfg(cfg)
 
@@ -150,6 +153,8 @@ def setup_cfg(dataset_cfg_file, method_cfg_file):
     # 2. From the method config file
     cfg.merge_from_file(method_cfg_file)
 
+    if opts:
+        cfg.merge_from_list(opts)
     cfg.freeze()
     return cfg
 
@@ -166,12 +171,13 @@ def main():
     parser.add_argument('--swanlab_mode', type=str, default='online', choices=['online', 'offline', 'local', 'disabled'],
                         help="SwanLab running mode")
 
+    parser.add_argument('--opts', nargs=argparse.REMAINDER, default=[])
     args = parser.parse_args()
 
     data_cfg = args.data_cfg
     train_cfg = args.train_cfg
 
-    cfg = setup_cfg(data_cfg, train_cfg)
+    cfg = setup_cfg(data_cfg, train_cfg, args.opts)
     init_swanlab(cfg, args)
 
     # Set the random seed and GPU ID

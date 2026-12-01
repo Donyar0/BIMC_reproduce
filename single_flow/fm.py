@@ -77,7 +77,9 @@ class ResBlock(nn.Module):
         )
 
     def forward(self, x, y):
-        shift_mlp, scale_mlp, gate_mlp = self.adaLN_modulation(y).chunk(3, dim=-1)
+        return self.update(x, *self.adaLN_modulation(y).chunk(3, dim=-1))
+
+    def update(self, x, shift_mlp, scale_mlp, gate_mlp):
         h = modulate(self.in_ln(x), shift_mlp, scale_mlp)
         h = self.mlp(h)
         return x + gate_mlp * h
@@ -116,7 +118,8 @@ class DeepFlowMatchingNet(nn.Module):
         in_channels,
         model_channels,
         out_channels,
-        num_res_blocks
+        num_res_blocks,
+        shared=False
     ):
         super().__init__()
 
@@ -124,6 +127,9 @@ class DeepFlowMatchingNet(nn.Module):
         self.model_channels = model_channels
         self.out_channels = out_channels
         self.num_res_blocks = num_res_blocks
+        self.shared = bool(shared)
+        if num_res_blocks < 1:
+            raise ValueError('At least one block is required')
 
 
         self.time_embed = TimestepEmbedder(model_channels)
@@ -131,7 +137,7 @@ class DeepFlowMatchingNet(nn.Module):
         self.input_proj = nn.Linear(in_channels, model_channels)
 
         res_blocks = []
-        for i in range(num_res_blocks):
+        for i in range(1 if self.shared else num_res_blocks):
             res_blocks.append(ResBlock(
                 model_channels,
             ))
@@ -182,8 +188,14 @@ class DeepFlowMatchingNet(nn.Module):
 
         y = t # if there is another condition like class, add it with t to get y.
 
-        for block in self.res_blocks:
-            x = block(x, y)
+        if self.shared:
+            block = self.res_blocks[0]
+            condition = block.adaLN_modulation(y).chunk(3, dim=-1)
+            for _ in range(self.num_res_blocks):
+                x = block.update(x, *condition)
+        else:
+            for block in self.res_blocks:
+                x = block(x, y)
         velocity = self.final_layer(x, y)
 
         return velocity

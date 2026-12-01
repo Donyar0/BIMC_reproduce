@@ -137,14 +137,14 @@ def _train(checkpoint, memory, *, steps, batch_size, lr, weight_decay, seed, dev
            noise_scale, visual_scale, max_radius, replay_fraction,
            warmup_ratio, min_lr_ratio, blocks=None, hidden=None, distill_weight=0.,
            replay_strategy='base_incremental_half', contrast_weight=0.,
-           contrast_temperature=20.,funnel_mode=False):
+           contrast_temperature=20.,funnel_mode=False, shared=False):
     if steps < 1 or batch_size < 1 or lr <= 0 or weight_decay < 0 or not 0 <= replay_fraction <= 1:
         raise ValueError('Invalid training parameters')
     torch.manual_seed(seed)
     dim = memory['text'].shape[1]
     if checkpoint is None:
         arch = dict(in_channels=dim, model_channels=hidden or dim,
-                    out_channels=dim, num_res_blocks=blocks)
+                    out_channels=dim, num_res_blocks=blocks, shared=shared)
         network = DeepFlowMatchingNet(**arch).to(device)
     else:
         arch = checkpoint['architecture']
@@ -165,6 +165,9 @@ def _train(checkpoint, memory, *, steps, batch_size, lr, weight_decay, seed, dev
     history=[]
     distill_history=[]
     contrast_history=[]
+    # Cache only the current session's available statistics on the accelerator.
+    # The original sampler and RNG calls remain unchanged.
+    memory = dict(memory, **{k: memory[k].to(device) for k in ('text','sigma','real','visual_target','support_features','support_labels')})
     chol_all = torch.linalg.cholesky(memory['cov'].to(device))
     visual_means = unit(memory['real'].to(device)) if contrast_weight else None
     for step in range(steps):
@@ -214,6 +217,7 @@ def _train(checkpoint, memory, *, steps, batch_size, lr, weight_decay, seed, dev
         opt.step()
         history.append(loss.item())
     result = dict(format_version=2,architecture=arch,
+                  parameter_count=sum(p.numel() for p in network.parameters()),
                   state_dict={k:v.detach().cpu().clone() for k,v in network.state_dict().items()},
                   flow_direction=DIRECTION,method=METHOD,
                   loss_history=history if checkpoint is None else checkpoint['loss_history']+history,
@@ -233,13 +237,13 @@ def _train(checkpoint, memory, *, steps, batch_size, lr, weight_decay, seed, dev
 def fit(memory, *, epochs, steps_per_epoch, batch_size, lr, weight_decay, blocks, hidden,
         seed, device, noise_scale=1., visual_scale=1., max_radius=0.5,
         warmup_ratio=0.05,min_lr_ratio=0.01,
-        contrast_weight=0.,contrast_temperature=20.,funnel_mode=False):
+        contrast_weight=0.,contrast_temperature=20.,funnel_mode=False, shared=False):
     return _train(None,memory,steps=epochs*steps_per_epoch,batch_size=batch_size,lr=lr,
                   weight_decay=weight_decay,seed=seed,device=device,noise_scale=noise_scale,
                   visual_scale=visual_scale,max_radius=max_radius,replay_fraction=0.,
                   warmup_ratio=warmup_ratio,min_lr_ratio=min_lr_ratio,blocks=blocks,hidden=hidden,
                   contrast_weight=contrast_weight,contrast_temperature=contrast_temperature,
-                  funnel_mode=funnel_mode)
+                  funnel_mode=funnel_mode,shared=shared)
 
 
 def adapt(checkpoint,memory,*,steps,batch_size,lr,weight_decay,seed,device,

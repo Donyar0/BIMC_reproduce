@@ -16,6 +16,7 @@ from single_flow.text_distribution_flow import (fit, adapt, distributions, combi
 from single_flow.flow_utils import transport
 from utils.experiment_logger import log_metrics
 from engine.lora_base import train_base_vision_lora
+from engine.recurrent_cache import load_merged_lora, cache_directory, train_statistics, atomic_save
 
 
 class TangentFlowRunner(Runner):
@@ -48,22 +49,32 @@ class TangentFlowRunner(Runner):
         print(f'Results directory: {output}')
         print(f'Start inferencing on all tasks: [0, {self.data_manager.num_tasks - 1}]')
 
+        self._feature_cache = None
         for task_id in range(self.data_manager.num_tasks):
             start = time.time()
+            lora_time=0.
+            stats_start=start
             if task_id == 0 and cfg.LORA.ENABLED:
                 devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
-                with torch.random.fork_rng(devices=devices), torch.enable_grad():
-                    history = train_base_vision_lora(model, self.data_manager, cfg, output)
+                with torch.random.fork_rng(devices=devices):
+                    if cfg.LORA.REUSE_RUN:
+                        load_merged_lora(model,cfg,output)
+                        history=[]
+                    else:
+                        with torch.enable_grad():
+                            history=train_base_vision_lora(model,self.data_manager,cfg,output)
                 (output / 'base_lora_metrics.json').write_text(
-                    json.dumps({'loss_history': history}, indent=2), encoding='utf-8')
+                    json.dumps({'loss_history': history,'reused':bool(cfg.LORA.REUSE_RUN)}, indent=2), encoding='utf-8')
+                if torch.cuda.is_available(): torch.cuda.synchronize()
+                lora_time=time.time()-start
+                self._feature_cache=cache_directory(cfg,output,self.data_manager.class_index_in_task,self.data_manager.class_names)
+                stats_start=time.time()
             class_ids = self.data_manager.class_index_in_task[task_id]
             names = np.array(self.data_manager.class_names)[class_ids]
             loader = self.data_manager.get_dataloader(
                 task_id, source='train', mode='test', accumulate_past=False)
-            stats = model.build_task_statistics(
-                names, loader, class_index=class_ids,
-                calibrate_novel_vision_proto=cfg.TRAINER.BiMC.VISION_CALIBRATION,
-                calculate_covariance=flow.BIMC_BLEND_LAMBDA >= 0)
+            train_path=self._feature_cache/f'train_{task_id:02d}.pt' if self._feature_cache else None
+            stats=train_statistics(train_path,model,names,loader,class_ids,cfg,self.device)
             if task_id == 0 and flow.DIAGONAL_WHITEN:
                 base_features = F.normalize(stats['images_features'].detach().float().cpu(), dim=-1)
                 base_labels = stats['images_targets'].detach().long().cpu()
@@ -97,13 +108,16 @@ class TangentFlowRunner(Runner):
                 cache_dir.mkdir(parents=True, exist_ok=True)
                 torch.save(current, cache_dir / f'session_{task_id}.pt')
             memory = current if memory is None else combine(memory, current)
+            if torch.cuda.is_available(): torch.cuda.synchronize()
+            stats_time=time.time()-stats_start
+            fm_start=time.time()
             devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
             with torch.random.fork_rng(devices=devices), torch.enable_grad():
                 if task_id == 0:
                     checkpoint = fit(memory, epochs=flow.EPOCHS,
                                      steps_per_epoch=flow.STEPS_PER_EPOCH,
                                      batch_size=flow.BATCH_SIZE, lr=flow.LR,
-                                     weight_decay=flow.WEIGHT_DECAY, blocks=flow.BLOCKS,
+                                     weight_decay=flow.WEIGHT_DECAY, blocks=flow.BLOCKS, shared=flow.SHARED,
                                      hidden=flow.HIDDEN or None, seed=cfg.SEED,
                                      device=self.device, noise_scale=flow.NOISE_SCALE,
                                      visual_scale=flow.VISUAL_SCALE,
@@ -143,6 +157,9 @@ class TangentFlowRunner(Runner):
                                        distill_weight=flow.DISTILL_WEIGHT,
                                        warmup_ratio=flow.WARMUP_RATIO,
                                        min_lr_ratio=flow.MIN_LR_RATIO)
+            if torch.cuda.is_available(): torch.cuda.synchronize()
+            fm_time=time.time()-fm_start
+            eval_start=time.time()
             bank = build_bank(checkpoint, current, steps=flow.STEPS,
                               num_base=num_base if task_id == 0 else 0,
                               beta_base=flow.BETA_BASE, beta_inc=flow.BETA_INC,
@@ -154,11 +171,15 @@ class TangentFlowRunner(Runner):
             del stats, loader
             self._checkpoint = checkpoint
             acc = self.inference_task_flow(task_id, bank, memory, model, bimc_state)
+            if torch.cuda.is_available(): torch.cuda.synchronize()
+            eval_time=time.time()-eval_start
             elapsed = time.time() - start
             self.acc_list.append(acc['mean_acc'])
             self.task_acc_list.append(acc['task_acc'])
             row = dict(task_id=task_id, seen_classes=len(bank['class_ids']),
-                       **acc, elapsed_time=elapsed)
+                       **acc, elapsed_time=elapsed,lora_seconds=lora_time,
+                       statistics_seconds=stats_time,fm_seconds=fm_time,evaluation_seconds=eval_time,
+                       fm_parameters=checkpoint['parameter_count'])
             rows.append(row)
             print(f'=> Task [{task_id}], Acc: {acc["mean_acc"]:.3f}')
             print(f'Base Acc: {acc["base_avg_acc"]:.2f} | '
@@ -212,9 +233,20 @@ class TangentFlowRunner(Runner):
                 zca = self._zca_matrix.to(self.device)
                 real_bank = F.normalize(real_bank @ zca, dim=-1)
                 flow_bank = F.normalize(flow_bank @ zca, dim=-1)
-        for batch in tqdm(loader):
-            images, labels = self.parse_batch(batch)
-            features = self.extract_test_features(model, images)
+        cache_path=self._feature_cache/f'test_{task_id:02d}.pt' if self._feature_cache else None
+        cached=torch.load(cache_path,map_location='cpu',weights_only=True) if cache_path is not None and cache_path.exists() else None
+        new_cache=[]
+        if cached is not None:
+            print(f'Loaded session test features: {cache_path}',flush=True)
+        for batch in tqdm(cached if cached is not None else loader):
+            if cached is not None:
+                images=None
+                features,labels=(v.to(self.device) for v in batch)
+            else:
+                images, labels = self.parse_batch(batch)
+                features = self.extract_test_features(model, images)
+                if cache_path is not None:
+                    new_cache.append((features.detach().cpu(),labels.detach().cpu()))
             result = classify_bidirectional(velocity, features, device_bank,
                                                alpha=self.cfg.FLOW.ALPHA, gamma=self.cfg.FLOW.GAMMA,
                                                steps=self.cfg.FLOW.STEPS,
@@ -268,6 +300,8 @@ class TangentFlowRunner(Runner):
             targets.append(labels.cpu())
         if not scores:
             raise ValueError('Empty test loader')
+        if cache_path is not None and cached is None:
+            atomic_save(new_cache,cache_path)
         acc = self.evaluator.calc_accuracy(torch.cat(scores), torch.cat(targets), task_id)
         if blend_lambda >= 0:
             all_targets = torch.cat(targets)
@@ -301,7 +335,10 @@ class TangentFlowRunner(Runner):
                        total_sessions=self.data_manager.num_tasks,
                        complete=len(rows) == self.data_manager.num_tasks,
                        final_acc=rows[-1]['mean_acc'],
-                       avg_acc=sum(r['mean_acc'] for r in rows)/len(rows), sessions=rows)
+                       avg_acc=sum(r['mean_acc'] for r in rows)/len(rows),
+                       total_seconds=sum(r['elapsed_time'] for r in rows),
+                       fm_seconds=sum(r['fm_seconds'] for r in rows),
+                       fm_parameters=rows[0]['fm_parameters'],sessions=rows)
         (output / 'metrics.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         with (output / 'metrics.csv').open('w', newline='', encoding='utf-8') as handle:
             writer = csv.DictWriter(handle, fieldnames=list(dict.fromkeys(k for row in rows for k in row)))
