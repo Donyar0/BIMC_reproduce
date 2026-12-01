@@ -26,7 +26,7 @@ TRAINER:
     LAMBDA_I: 0.1 
     TAU: 16        
 
-    # Base-session Linear Adapter calibrates text prototypes; original is an opt-in control.
+    # M1: base-only Loop Text Adapter + Fusion CE (B1).
     TEXT_CALIBRATION: False
     LAMBDA_T: 0.0
 

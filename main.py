@@ -68,46 +68,12 @@ def extend_cfg(cfg):
     # The original TEXT_CALIBRATION/LAMBDA_T are unused for this method.
     cfg.TRAINER.BiMC.TEXT_CALIBRATION = False
     cfg.TRAINER.BiMC.LAMBDA_T = 0.0
-    cfg.TRAINER.BiMC.VDT_MODE = 'linear'
     cfg.TRAINER.BiMC.VDT_LOOP_HIDDEN = 128
     cfg.TRAINER.BiMC.VDT_LOOP_HEADS = 4
     cfg.TRAINER.BiMC.VDT_LOOP_STEPS = 4
-    cfg.TRAINER.BiMC.VDT_INC_STRATEGY = 'full'
-    cfg.TRAINER.BiMC.VDT_INC_RANK = 16
-    cfg.TRAINER.BiMC.VDT_INC_GAMMA = 1.0
-    cfg.TRAINER.BiMC.VDT_INC_SCHEDULED = False
-    cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT = 0.0
-    cfg.TRAINER.BiMC.VDT_BOUNDARY_CE_WEIGHT = 0.0
-    cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN_WEIGHT = 0.0
-    cfg.TRAINER.BiMC.VDT_BOUNDARY_SCALE = 20.0
-    cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN = 0.1
-    cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE = False
-    cfg.TRAINER.BiMC.VDT_ORIGINAL_LAMBDA_T = 0.5
     cfg.TRAINER.BiMC.VDT_RATIO = 0.2
     cfg.TRAINER.BiMC.VDT_DROPOUT = 0.1
     cfg.TRAINER.BiMC.VDT_EPOCHS = 20
-    # Original classifier CE or actual BiMC fused-prototype CE.
-    cfg.TRAINER.BiMC.VDT_TRAIN_OBJECTIVE = 'text_ce'
-    cfg.TRAINER.BiMC.VDT_INC_OBJECTIVE = 'text_ce'
-    # Optional incremental-session five-shot CE updates (0 = frozen baseline).
-    cfg.TRAINER.BiMC.VDT_INC_EPOCHS = 0
-    cfg.TRAINER.BiMC.VDT_INC_LR = 0.00001
-    # Visual CLIP-A-self: base train only, frozen for all incremental sessions.
-    cfg.TRAINER.BiMC.VDT_USE_VISUAL_ADAPTER = False
-    cfg.TRAINER.BiMC.VDT_VISUAL_REDUCTION = 4
-    cfg.TRAINER.BiMC.VDT_VISUAL_RATIO = 0.2
-    cfg.TRAINER.BiMC.VDT_VISUAL_DROPOUT = 0.1
-    cfg.TRAINER.BiMC.VDT_VISUAL_EPOCHS = 20
-    cfg.TRAINER.BiMC.VDT_VISUAL_STEPS = 5
-    cfg.TRAINER.BiMC.VDT_VISUAL_EPISODE_SHOTS = 5
-    cfg.TRAINER.BiMC.VDT_VISUAL_EPISODE_QUERIES = 5
-    cfg.TRAINER.BiMC.VDT_VISUAL_LR = 0.0001
-    # Episodic visual loss: visual_ce (baseline) or fusion_ce (new).
-    cfg.TRAINER.BiMC.VDT_VISUAL_OBJECTIVE = 'visual_ce'
-    # Toggle only novel-class second-stage BiMC calibration (visual Adapter).
-    cfg.TRAINER.BiMC.VDT_VISUAL_NOVEL_CALIBRATION = True
-    # 0 = use all available training/support images per class in inference.
-    cfg.TRAINER.BiMC.VDT_VISUAL_MAX_SUPPORT = 0
     cfg.TRAINER.BiMC.VDT_BATCH_SIZE = 256
     cfg.TRAINER.BiMC.VDT_LR = 0.0001
     cfg.TRAINER.BiMC.VDT_WEIGHT_DECAY = 0.0001
@@ -172,35 +138,15 @@ def main():
     print("EXPERIMENT_CONFIG_JSON:" + json.dumps({
         "seed": cfg.SEED,
         "dataset": cfg.DATASET.NAME,
-        "vdt_mode": cfg.TRAINER.BiMC.VDT_MODE,
+        "method": "M1_B1",
         "vdt_loop_steps": cfg.TRAINER.BiMC.VDT_LOOP_STEPS,
-        "vdt_inc_strategy": cfg.TRAINER.BiMC.VDT_INC_STRATEGY,
-        "vdt_inc_rank": cfg.TRAINER.BiMC.VDT_INC_RANK,
-        "vdt_inc_gamma": cfg.TRAINER.BiMC.VDT_INC_GAMMA,
-        "vdt_inc_scheduled": cfg.TRAINER.BiMC.VDT_INC_SCHEDULED,
-        "vdt_memory_weight": cfg.TRAINER.BiMC.VDT_MEMORY_WEIGHT,
-        "vdt_boundary_ce_weight": cfg.TRAINER.BiMC.VDT_BOUNDARY_CE_WEIGHT,
-        "vdt_boundary_margin_weight": cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN_WEIGHT,
-        "vdt_boundary_scale": cfg.TRAINER.BiMC.VDT_BOUNDARY_SCALE,
-        "vdt_boundary_margin": cfg.TRAINER.BiMC.VDT_BOUNDARY_MARGIN,
-        "vdt_inc_eval_mode": cfg.TRAINER.BiMC.VDT_INC_EVAL_MODE,
+        "vdt_loop_hidden": cfg.TRAINER.BiMC.VDT_LOOP_HIDDEN,
+        "vdt_loop_heads": cfg.TRAINER.BiMC.VDT_LOOP_HEADS,
         "vdt_ratio": cfg.TRAINER.BiMC.VDT_RATIO,
         "vdt_epochs": cfg.TRAINER.BiMC.VDT_EPOCHS,
-        "vdt_train_objective": cfg.TRAINER.BiMC.VDT_TRAIN_OBJECTIVE,
-        "vdt_inc_objective": cfg.TRAINER.BiMC.VDT_INC_OBJECTIVE,
-        "vdt_inc_epochs": cfg.TRAINER.BiMC.VDT_INC_EPOCHS,
-        "vdt_inc_lr": cfg.TRAINER.BiMC.VDT_INC_LR,
-        "vdt_use_visual_adapter": cfg.TRAINER.BiMC.VDT_USE_VISUAL_ADAPTER,
-        "vdt_visual_epochs": cfg.TRAINER.BiMC.VDT_VISUAL_EPOCHS,
-        "vdt_visual_steps": cfg.TRAINER.BiMC.VDT_VISUAL_STEPS,
-        "vdt_visual_episode_shots": cfg.TRAINER.BiMC.VDT_VISUAL_EPISODE_SHOTS,
-        "vdt_visual_episode_queries": cfg.TRAINER.BiMC.VDT_VISUAL_EPISODE_QUERIES,
-        "vdt_visual_lr": cfg.TRAINER.BiMC.VDT_VISUAL_LR,
-        "vdt_visual_objective": cfg.TRAINER.BiMC.VDT_VISUAL_OBJECTIVE,
-        "vdt_visual_novel_calibration": cfg.TRAINER.BiMC.VDT_VISUAL_NOVEL_CALIBRATION,
-        "vdt_visual_max_support": cfg.TRAINER.BiMC.VDT_VISUAL_MAX_SUPPORT,
+        "vdt_train_objective": "fusion_ce",
+        "vdt_inc_epochs": 0,
         "vdt_lr": cfg.TRAINER.BiMC.VDT_LR,
-        "vdt_original_lambda_t": cfg.TRAINER.BiMC.VDT_ORIGINAL_LAMBDA_T,
         "ensemble": cfg.TRAINER.BiMC.USING_ENSEMBLE,
         "torch": torch.__version__,
         "cuda": str(torch.version.cuda),

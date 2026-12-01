@@ -92,54 +92,23 @@ class Runner:
 
 
 
-            use_visual = self.cfg.TRAINER.BiMC.VDT_USE_VISUAL_ADAPTER
-            current_state_dict = self.model.build_task_statistics(
+            core_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
+            current_state_dict = core_model.build_task_statistics(
                 current_class_name, loader,
                 class_index=self.data_manager.class_index_in_task[i],
-                # In visual mode, apply BiMC calibration *after* attention
-                # aggregation; otherwise preserve the original mean path.
-                calibrate_novel_vision_proto=(
-                    self.cfg.TRAINER.BiMC.VISION_CALIBRATION and not use_visual
-                ),
+                calibrate_novel_vision_proto=self.cfg.TRAINER.BiMC.VISION_CALIBRATION,
             )
-
-            core_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
             if i == 0:
-                # Train text first so the fusion-trained Visual Adapter
-                # can use a fixed, fully-trained text classifier. The visual
-                # init and training RNG are isolated, preserving text-only
-                # comparison results.
                 core_model.train_base_text_adapter(current_state_dict)
-                if use_visual:
-                    core_model.train_base_visual_adapter(current_state_dict)
-                    current_state_dict["image_proto"] = core_model.vdt_visual_prototypes(
-                        current_state_dict, task_id=i
-                    )
-            elif use_visual:
-                # Frozen visual adapter, new-class support images only.
-                current_state_dict["image_proto"] = core_model.vdt_visual_prototypes(
-                    current_state_dict, task_id=i
-                )
-
             state_dict_list.append(current_state_dict)
             merged_state_dict = self.merge_dicts(state_dict_list)
-            if i > 0 and self.cfg.TRAINER.BiMC.VDT_MODE in ("linear", "loop"):
-                # Only current-session labeled 5-shot images supervise the
-                # adapter; all seen text prototypes compete in the CE logits.
-                core_model.train_incremental_text_adapter(
-                    current_state_dict, merged_state_dict, task_id=i
-                )
-            if self.cfg.TRAINER.BiMC.VDT_MODE in ("linear", "loop"):
-                core_model.text_adapter.eval()
-                with torch.no_grad():
-                    adapted_text, class_ids = core_model.vdt_prototypes(
-                        merged_state_dict['vdt_features'],
-                        merged_state_dict['vdt_targets']
-                    )
-                expected = torch.arange(len(adapted_text), device=class_ids.device)
-                if not torch.equal(class_ids, expected):
-                    raise ValueError("Unexpected class IDs for linear text prototypes")
-                merged_state_dict['text_features'] = adapted_text
+            core_model.text_adapter.eval()
+            adapted_text, class_ids = core_model.vdt_prototypes(
+                merged_state_dict['vdt_features'], merged_state_dict['vdt_targets'])
+            expected = torch.arange(len(adapted_text), device=class_ids.device)
+            if not torch.equal(class_ids, expected):
+                raise ValueError("Unexpected class IDs for M1 text prototypes")
+            merged_state_dict['text_features'] = adapted_text
 
             # Inference needs only prototypes, covariance and text.
             for key in ("images_features", "images_targets"):
