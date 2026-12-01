@@ -394,6 +394,129 @@ def pseudo_validate(x,y,t,w,configs,model,cfg,seed,episodes,way):
     return selected,val_rows
 
 
+def energy_diagnostic(x,y,t,seed,repeats):
+    """Independent base train reference vs repeated disjoint 5-shot draws."""
+    x=unit(x)
+    y=y.reshape(-1).to(x.device)
+    q=span_basis(t)
+    gen=torch.Generator(device="cpu").manual_seed(seed+9271)
+    means, pools, refs=[],[],[]
+    for cls in range(len(t)):
+        pool=x[y==cls]
+        if len(pool)<10:
+            raise ValueError("M22 requires >=10 base examples per class")
+        idx=torch.randperm(len(pool),generator=gen).to(x.device)
+        nref=max(5,len(pool)//2)
+        ref=pool[idx[:nref]]
+        sample=pool[idx[nref:]]
+        means.append(unit(ref.mean(0,keepdim=True)))
+        pools.append(sample)
+        refs.append(ref)
+    vref=torch.cat(means)
+    gap=(vref-t).mean(0,keepdim=True)
+    result=[]
+    for name,transform in (("inside",lambda a:project(a,q)),("outside",lambda a:a-project(a,q))):
+        vpart=transform(vref)
+        residual=transform(vref-t-gap)
+        centered=vpart-vpart.mean(0,keepdim=True)
+        between=float(centered.square().sum(-1).mean())
+        within=float(torch.stack([transform(ref-ref.mean(0)).square().sum(-1).mean() for ref in refs]).mean())
+        errors=[]
+        for _ in range(repeats):
+            means5=torch.cat([unit(pool[torch.randperm(len(pool),generator=gen)[:5].to(x.device)].mean(0,keepdim=True)) for pool in pools])
+            errors.append(float(transform(means5-vref).square().sum(-1).mean()))
+        result.append({"component":name,"rank":q.shape[1],"repeats":repeats,
+                       "reference_between_energy":between,"reference_within_energy":within,
+                       "fisher_trace_ratio":between/max(within,1e-12),
+                       "reference_residual_energy":float(residual.square().sum(-1).mean()),
+                       "five_shot_error":sum(errors)/len(errors),
+                       "error_over_between":(sum(errors)/len(errors))/max(between,1e-12)})
+    return result
+
+
+def covariance_scores(z,v,cov):
+    # Algebraically equivalent to the official negative Mahalanobis metric,
+    # without constructing an N x N matrix per class.
+    inv=torch.linalg.pinv(cov.float())
+    inv=(inv+inv.T)*.5
+    return 2*(z@inv)@v.T-(z@inv*z).sum(-1,keepdim=True)-(v@inv*v).sum(-1)[None,:]
+
+
+def description_scores(z,features,labels,num_classes):
+    labels=labels.to(z.device).reshape(-1)
+    features=features.to(z.device).float()
+    out=[]
+    for cls in range(num_classes):
+        f=features[labels==cls]
+        if not len(f):
+            raise ValueError("Missing class descriptions")
+        out.append((z@f.T).max(dim=1).values)
+    return torch.stack(out,dim=1)
+
+
+def masked_ensemble(core,cov,nn,base,alpha):
+    p=core.softmax(-1)
+    pc=(cov/512.).softmax(-1)
+    pn=nn.softmax(-1)
+    return torch.cat((alpha*p[:,:base]+(1-alpha)*pc[:,:base],
+                      alpha*p[:,base:]+(1-alpha)*pn[:,base:]),dim=1)
+
+
+def pair_diagnostic(s0,s1,y,base):
+    p0,p1=s0.argmax(-1),s1.argmax(-1)
+    result=[]
+    for name,mask in (("all",torch.ones_like(y,dtype=torch.bool)),("base",y<base),("novel",y>=base)):
+        n=int(mask.sum())
+        if not n:
+            continue
+        a,b=p0[mask]==y[mask],p1[mask]==y[mask]
+        result.append({"group":name,"n":n,"acc0":100*float(a.float().mean()),
+                       "acc1":100*float(b.float().mean()),
+                       "both_correct_pct":100*float((a&b).float().mean()),
+                       "both_wrong_pct":100*float((~a&~b).float().mean()),
+                       "corrected_pct":100*float((~a&b).float().mean()),
+                       "broken_pct":100*float((a&~b).float().mean()),
+                       "disagree_pct":100*float((p0[mask]!=p1[mask]).float().mean()),
+                       "oracle_acc":100*float((a|b).float().mean())})
+    return result
+
+
+def margin_diagnostic(z,p0,p1,y,base):
+    s0=z@unit(p0).T
+    s1=z@unit(p1).T
+    pred0,pred1=s0.argmax(-1),s1.argmax(-1)
+    correct0,correct1=pred0==y,pred1==y
+    # Fixed competitor: strongest wrong class after calibration, same index
+    # for all terms, so the numerator/normalization decomposition is exact.
+    wrong=s1.clone()
+    wrong.scatter_(1,y[:,None],-torch.inf)
+    competitor=wrong.argmax(-1)
+    def margin(s):
+        return s.gather(1,y[:,None]).flatten()-s.gather(1,competitor[:,None]).flatten()
+    raw0=z@p0.T
+    raw1=z@p1.T
+    fixed=raw1/p0.norm(dim=-1).clamp_min(1e-12)[None,:]
+    movement=margin(fixed)-margin(s0)
+    normalization=margin(s1)-margin(fixed)
+    out=[]
+    for group,mask in (("all",torch.ones_like(y,dtype=torch.bool)),("base",y<base),("novel",y>=base)):
+        for transition,m in (("broken",correct0&~correct1),("corrected",~correct0&correct1),
+                             ("both_correct",correct0&correct1),("both_wrong",~correct0&~correct1)):
+            sel=mask&m
+            if not sel.any():
+                continue
+            out.append({"group":group,"transition":transition,"count":int(sel.sum()),
+                        "true_score_before":float(s0.gather(1,y[:,None]).flatten()[sel].mean()),
+                        "true_score_after":float(s1.gather(1,y[:,None]).flatten()[sel].mean()),
+                        "competitor_score_before":float(s0.gather(1,competitor[:,None]).flatten()[sel].mean()),
+                        "competitor_score_after":float(s1.gather(1,competitor[:,None]).flatten()[sel].mean()),
+                        "margin_before":float(margin(s0)[sel].mean()),
+                        "margin_after":float(margin(s1)[sel].mean()),
+                        "margin_change_movement":float(movement[sel].mean()),
+                        "margin_change_normalization":float(normalization[sel].mean())})
+    return out
+
+
 def self_test():
     torch.manual_seed(7)
     t, v, z = unit(torch.randn(6, 12)), unit(torch.randn(6, 12)), unit(torch.randn(20, 12))
@@ -454,7 +577,17 @@ def self_test():
     test_scores=list(focus_scores(z,t,v,g,.4,configs))
     torch.testing.assert_close(test_scores[0][2],z@unit(.6*t+.4*v).T,atol=1e-6,rtol=1e-5)
     torch.testing.assert_close(test_scores[1][2],projected_scores(z,v,span_basis(t)[:,:4]),atol=1e-6,rtol=1e-5)
-    print("Synthetic decomposition, subspace, M9-M21 and metric checks passed.")
+    cov=torch.eye(z.shape[1])
+    torch.testing.assert_close(covariance_scores(z,v,cov),-(z[:,None,:]-v[None,:,:]).square().sum(-1),atol=1e-5,rtol=1e-5)
+    labels=torch.arange(len(v),device=v.device)
+    torch.testing.assert_close(description_scores(z,v,labels,len(v)),z@v.T,atol=1e-6,rtol=1e-5)
+    score=z@v.T
+    torch.testing.assert_close(masked_ensemble(score,score,score,3,1.),score.softmax(-1))
+    pair=pair_diagnostic(score,score,torch.arange(len(z))%len(v),3)[0]
+    assert pair["disagree_pct"]==0 and pair["oracle_acc"]==pair["acc0"]
+    diag=margin_diagnostic(z,v,v,torch.arange(len(z))%len(v),3)
+    assert all(abs(row["margin_change_movement"]+row["margin_change_normalization"])<1e-6 for row in diag)
+    print("Synthetic decomposition, subspace, M9-M24 and metric checks passed.")
 
 
 @torch.no_grad()
@@ -475,6 +608,11 @@ def run(args):
     improvements = {"m9","m10","m11","m12","m13"}
     advanced = {"m14","m15","m16","m17","m18","m19"}
     focused={"m20","m21"}
+    diagnostic={"m22","m23","m24"}
+    if "diagnose" in suites:
+        suites=(suites-{"diagnose"})|diagnostic
+    if args.diag_repeats<1 or args.diag_rank<1 or not 0<=args.diag_rho<=1 or not 0<=args.diag_alpha<=1:
+        raise ValueError("Invalid diagnostic parameters")
     if "focus" in suites:
         suites=(suites-{"focus"})|focused
     caps=[]
@@ -493,9 +631,9 @@ def run(args):
     if "improve" in suites:
         suites = (suites-{"improve"}) | improvements
     if "all" in suites:
-        suites = {"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused
-    if not suites <= ({"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused) or not suites:
-        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m21,improve,advanced,focus or all")
+        suites = {"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused | diagnostic
+    if not suites <= ({"alignment","residual","query","subspace","normalization"} | improvements | advanced | focused | diagnostic) or not suites:
+        raise ValueError("Unknown suite; use alignment,residual,query,subspace,normalization,m9-m24,improve,advanced,focus,diagnose or all")
     budgets = sorted(set(int(x) for x in args.budgets.split(",")))
     if min(budgets)<1 or not 0<args.anchor_fraction<=1:
         raise ValueError("positive budgets and anchor_fraction in (0,1] required")
@@ -530,6 +668,9 @@ def run(args):
     selected_config=None
     focus_rows=[]
     expected_sessions=len(dm.class_index_in_task)
+    energy_rows, margin_rows, pair_rows=[],[],[]
+    cov_sum=None
+    description_bank,description_label_bank=[],[]
 
     for session, ids in enumerate(dm.class_index_in_task):
         ids = np.asarray(ids)
@@ -571,6 +712,14 @@ def run(args):
                 {"selection_metric":"pseudo_validation_A_avg","selected":selected_config,
                  "validation":val_rows[0]},indent=2),encoding="utf-8")
             print("M21 selected using BASE TRAIN ONLY:",selected_config,val_rows[0],flush=True)
+        if session==0 and "m22" in suites:
+            energy_rows=energy_diagnostic(st["images_features"],st["images_targets"],t_new,seed,args.diag_repeats)
+            write_csv(out/"m22_energy.csv",energy_rows)
+        if "m24" in suites:
+            cov_current=st["cov_image"].float()*len(ids)
+            cov_sum=cov_current if cov_sum is None else cov_sum+cov_current
+            description_bank.append(st["description_features"].float())
+            description_label_bank.append(st["description_targets"])
         del st, support
         t, v = torch.cat(ts), torch.cat(vs)
         if g is None:
@@ -961,6 +1110,42 @@ def run(args):
                 if "m21" in suites and cid==focus_id(selected_config):
                     row=record("m21_base_val_selected",None,score,metric="score_mix",extra=meta)
                     focus_rows.append(row)
+        if suites & {"m23","m24"}:
+            q=span_basis(t)
+            k=min(args.diag_rank,q.shape[1])
+            q=q[:,:k]
+            p14=split_offset_proto(t,g,r,q,w,w,w*args.diag_rho)
+            score0=z@unit(full).T
+            score14=z@unit(p14).T
+            projection=projected_scores(z,v,q)
+            score9=mix_scores(score0,projection,args.diag_alpha)
+            joint=mix_scores(score14,projection,args.diag_alpha)
+            for name,score in (("diag_m14",score14),("diag_projection",projection),
+                               ("diag_m9",score9),("diag_joint",joint)):
+                record(name,None,score,extra={"config_id":"fixed_diagnostic","rank":k})
+            if "m23" in suites:
+                margin_rows.extend({"session":session,"rank":k,"rho":args.diag_rho,**row}
+                                   for row in margin_diagnostic(z,full,p14,y,base))
+            if "m24" in suites:
+                cov=covariance_scores(z,v,cov_sum/len(t))
+                nn=description_scores(z,torch.cat(description_bank),torch.cat(description_label_bank),len(t))
+                ea=float(cfg.DATASET.ENSEMBLE_ALPHA)
+                # Full BiMC dagger reconstructed from repository score definitions.
+                dagger=masked_ensemble(score0,cov,nn,base,ea)
+                # Individual masked branches isolate the original ensemble contributions.
+                pc=score0.softmax(-1)
+                cov_only=torch.cat((ea*pc[:,:base]+(1-ea)*(cov/512.).softmax(-1)[:,:base],pc[:,base:]),dim=1)
+                nn_only=torch.cat((pc[:,:base],ea*pc[:,base:]+(1-ea)*nn.softmax(-1)[:,base:]),dim=1)
+                for name,score in (("diag_bimc_dagger_fp32",dagger),("diag_bimc_cov_mask",cov_only),
+                                   ("diag_bimc_nn_mask",nn_only)):
+                    record(name,None,score,metric="probability")
+                for name,a,b in (("core_vs_projection",score0,projection),("core_vs_m9",score0,score9),
+                                 ("core_vs_m14",score0,score14),("core_vs_dagger",score0,dagger),
+                                 ("dagger_vs_projection",dagger,projection),("dagger_vs_joint",dagger,joint),
+                                 ("core_vs_cov_mask",score0,cov_only),("core_vs_nn_mask",score0,nn_only)):
+                    pair_rows.extend({"session":session,"comparison":name,**row} for row in pair_diagnostic(a,b,y,base))
+        write_csv(out/"m23_margins.csv",margin_rows)
+        write_csv(out/"m24_complementarity.csv",pair_rows)
         write_csv(out/"focus.csv",focus_rows)
         summaries=summarize_rows(rows,expected_sessions)
         write_csv(out/"summary.csv",summaries)
@@ -987,7 +1172,11 @@ def main():
     p.add_argument("--data_cfg")
     p.add_argument("--train_cfg")
     p.add_argument("--seed",type=int,default=None)
-    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9-m21,improve (M9-M13),advanced (M14-M19),focus (M20-M21),all")
+    p.add_argument("--suite",default="alignment",help="alignment,residual,query,subspace,normalization,m9-m24,improve (M9-M13),advanced (M14-M19),focus (M20-M21),diagnose (M22-M24),all")
+    p.add_argument("--diag_rank",type=int,default=64,help="Fixed rank cap for M23/M24")
+    p.add_argument("--diag_rho",type=float,default=.5,help="Fixed outside-offset retention fraction")
+    p.add_argument("--diag_alpha",type=float,default=.2,help="Fixed projection score weight")
+    p.add_argument("--diag_repeats",type=int,default=30,help="M22 repeated five-shot draws")
     p.add_argument("--focus_caps",default="32,64,128,full",help="Fixed rank caps (actual rank clipped to available rank)")
     p.add_argument("--val_episodes",type=int,default=3,help="Base-only pseudo-incremental validation episodes")
     p.add_argument("--summarize_csv",help="Summarize an existing accuracy.csv without running CLIP; legacy literal rank grouping")
