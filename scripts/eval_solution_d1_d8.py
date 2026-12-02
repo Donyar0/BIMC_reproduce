@@ -230,7 +230,7 @@ def new_chunk(rep,mb,beta,old=None):
     _,_,vh=torch.linalg.svd(centered,full_matrices=False)
     U=vh[:,:min(3,vh.shape[1]-1)].contiguous()
     center=(U*raw[:,None]).sum(-1)
-    result={"raw":raw,"U":U,"center":center}
+    result={"raw_visual":raw,"U":U,"center":center}
     for s in SOURCES:
         p=weights(fusion(rep["t"],rep["p"][s],beta),W)
         ov=old[s]["p"] if old is not None else None
@@ -238,15 +238,19 @@ def new_chunk(rep,mb,beta,old=None):
                "local":local_weights(p,ov),
                "attn":weights(fusion(rep["attn"],rep["p"][s],beta),W),
                "ot":weights(fusion(rep["ot"],rep["p"][s],beta),W),
-               "moment":moment_weights(raw,old["raw"] if old is not None else None,mb["within"])}
+               "moment":moment_weights(raw,old["raw_visual"] if old is not None else None,mb["within"])}
         if s in rep["dual"]:
             state["dual"]=weights(fusion(rep["t"],rep["dual"][s],beta),W)
         result[s]=state
     return result
 
 def append(old,new):
+    if not torch.is_tensor(new["raw_visual"]) or not isinstance(new["raw"],dict):
+        raise TypeError("Invalid bank schema: raw_visual must be a tensor and raw a source dictionary")
     if old is None:
         return new
+    if old.keys()!=new.keys():
+        raise ValueError("Bank schema changed between sessions")
     out={}
     for k,v in new.items():
         if isinstance(v,dict):
@@ -669,7 +673,17 @@ def self_test():
     ss=base_support(pools,fit,9)
     r=representation(ss,bv,tx[fit],dx[fit],mx[fit],bv,tx[fit],cov.trace(),16.,nets,True)
     b=new_chunk(r,mb["whitened"],.25)
+    assert torch.is_tensor(b["raw_visual"]) and isinstance(b["raw"],dict)
+    ss2,_=sample_support(pools,sel,torch.Generator().manual_seed(2))
+    r2=representation(ss2,unit(ss2.mean(1)),tx[sel],dx[sel],mx[sel],bv,tx[fit],cov.trace(),16.,nets)
+    b2=append(b,new_chunk(r2,mb["whitened"],.25,b))
+    assert b2["raw_visual"].shape==(len(fit)+len(sel),d)
+    torch.testing.assert_close(b2["raw_visual"][:len(fit)],b["raw_visual"],atol=0,rtol=0)
+    for source in SOURCES:
+        for field in b[source]:
+            torch.testing.assert_close(b2[source][field][:len(fit)],b[source][field],atol=0,rtol=0)
     q=unit(torch.randn(8,d))
+    b=b2
     s=decision_scores(q,b,mb["whitened"],args)
     s0=decision_scores(q[:1],b,mb["whitened"],args)
     for k in s:
