@@ -208,6 +208,8 @@ def fit_risk(records):
 
 @torch.no_grad()
 def s_predictions(f,locked=None,risk=None):
+    if locked is not None and risk is None and any(key.startswith(("S6_","S7_","S8_")) for key in locked.values()):
+        raise ValueError("Locked S6/S7/S8 requires the fitted risk model; pass risk explicitly.")
     pc=f["controls"]; ref=pc["Q2_locked"]; s=f["s"]
     result={n:pc[n] for n in ("O3_control","P4_control","P2_control","P6_control","N1_core_control")}
     result.update({"Q2_control":ref,"K3_anchor":f["k3"],"primary":s.argmax(1)})
@@ -438,7 +440,7 @@ def fit_s(x,y,packed,t,desc,mask,all_desc,all_labels,nets,anchors,args,seed,tau,
     for revised in (False,True):
         name="revised" if revised else "legacy"
         au=pseudo_s(*common,audit,*tail,seed+3007,*extra,revised)
-        detail=assess(au,locked)
+        detail=assess(au,locked,risk=risk)
         write_csv(out/("S_audit_%s.csv"%name),summarize(detail))
         write_csv(out/("S_audit_detail_%s.csv"%name),detail)
         del au,detail
@@ -694,6 +696,17 @@ def self_test():
     assert torch.equal(pp["S_selected"],f["controls"]["Q2_locked"])
     sm=summarize(assess(records,risk=risk)); sel,_=choose(sm,sm)
     assert "S_selected" in sel
+    # Regression: actual locked audit path must use the same fitted risk.
+    audit=assess(records,sel,risk=risk)
+    assert any(row["method"]=="S_selected" for row in audit)
+    forced={"S6_explore":"S6_h0.2_p0.15","S7_explore":"S7_h0.2_p0.15","S8_explore":"S8_h0.2_p0.15","S_selected":"S6_h0.2_p0.15"}
+    assert len(assess(records,forced,risk=risk))>0
+    try:
+        assess(records,forced)
+    except ValueError as exc:
+        assert "fitted risk model" in str(exc)
+    else:
+        raise AssertionError("Missing fitted risk was not detected")
     # Validate shape/finite and historical freezing using mock C1 only
     # for this test. Real checkpoint is exercised by the full run.
     from types import SimpleNamespace
