@@ -89,6 +89,14 @@ def encode_packed(model,dataset,indices,batch_size,workers):
         xx.append(extract_packed(model,im)); yy.append(y.long().reshape(-1))
     return torch.cat(xx),torch.cat(yy)
 
+def global_features(packed,feature_dim):
+    """Validate packed width before slicing the immutable global feature dimension."""
+    if not isinstance(feature_dim,int) or feature_dim<=0:
+        raise TypeError("feature_dim must be a positive integer")
+    if packed.shape[-1]!=(3+PATCH_KEEP)*feature_dim:
+        raise ValueError("Unexpected packed feature width")
+    return packed[...,:feature_dim].contiguous()
+
 def unpack(x,d):
     if x.shape[-1]!=(3+PATCH_KEEP)*d:
         raise ValueError("Invalid packed feature width")
@@ -521,6 +529,7 @@ def run(args):
     cov_banks,banks={},{}
     rows=[]
     clock=time.time()
+    feature_dim=None
     for session,ids in enumerate(dm.class_index_in_task):
         ids=np.asarray(ids); start=int(ids[0])
         if not np.array_equal(ids,np.arange(sum(len(a) for a in ts),sum(len(a) for a in ts)+len(ids))):
@@ -532,11 +541,16 @@ def run(args):
             lam=cfg.TRAINER.BiMC.LAMBDA_T if cfg.TRAINER.BiMC.TEXT_CALIBRATION else 0.
             ts.append((1-lam)*tf.float()+lam*dp.float()); ds.append(desc.float()); dys.append(labels)
             t=torch.cat(ts)
+            current_dim=int(t.shape[1])
+            if feature_dim is None:
+                feature_dim=current_dim
+            elif feature_dim!=current_dim:
+                raise RuntimeError("CLIP feature dimension changed between sessions")
             td,tm=desc_pack(torch.cat(ds),torch.cat(dys),range(len(t)),args.desc_limit)
             dataset=dm.get_dataset(session,source="train",mode="test",accumulated_past=False)
             if not session:
                 packed,y=encode_packed(model,dataset,None,dm.train_batchsize_base,dm.num_workers)
-                d=t.shape[1]; x=packed[:,:d].contiguous(); y=y.to(x.device)
+                x=global_features(packed,feature_dim); y=y.to(x.device)
                 base_stats=support_stats(x,ids,y)
                 cov=pooled_within(base_stats); tr=cov.trace()
                 mbs=metric_bank(x,y,ids,cov,args,seed)
@@ -544,7 +558,7 @@ def run(args):
                 bv=unit(base_stats["sum"]/base_stats["count"][:,None])
                 # Retain only temporary base 5-shot packs until initial banks built.
                 pool={int(i):packed[y==int(i)] for i in ids}
-                full_views=class_views(pool,ids,d)
+                full_views=class_views(pool,ids,feature_dim)
                 basepacks={r:base_support(pool,ids,seed+555+r*1009) for r in range(args.repeats)}
                 del pool
         if not session:
@@ -557,7 +571,7 @@ def run(args):
                 zz.append(extract_packed(model,image))
                 yy.append(target.long().reshape(-1))
             packed_z,targets=torch.cat(zz),torch.cat(yy)
-            z=packed_z[:,:d].contiguous()
+            z=global_features(packed_z,feature_dim)
             desc_score=description_scores(z,torch.cat(ds),torch.cat(dys),len(t))
             for rep in range(args.repeats):
                 if not session:
@@ -566,7 +580,7 @@ def run(args):
                 else:
                     idx=support_indices(dataset,ids,5,seed,rep)
                     px,y=encode_packed(model,dataset,idx,dm.train_batchsize_inc,dm.num_workers)
-                    x=px[:,:d].contiguous(); y=y.to(x.device)
+                    x=global_features(px,feature_dim); y=y.to(x.device)
                     st=support_stats(x,ids,y)
                     if not bool((st["count"]==5).all()):
                         raise RuntimeError("Unexpected novel support count")
@@ -602,10 +616,10 @@ def run(args):
                                 torch.testing.assert_close(banks[rep,m][s][k][:start],old[s][k],atol=0,rtol=0)
                     scores=decision_scores(packed_z,banks[rep,m],mb,args,[(k[0],k[1]) for k in official[m]])
                     for k in official[m]:
-                        s,d,a,b=k
-                        fixed=int(b==0 and a==(0. if d=="D0" else .5))
+                        source,method,strength,bias=k
+                        fixed=int(bias==0 and strength==(0. if method=="D0" else .5))
                         record(m+"_"+tag(k),final_score(scores,k,base),m,
-                               source=s,d_method=d,strength=a,bias=b,anchor=anchor,fixed_combo=fixed)
+                               source=source,d_method=method,strength=strength,bias=bias,anchor=anchor,fixed_combo=fixed)
                     for label,krow in choices[m].items():
                         record("selected_"+m+"_"+label,final_score(scores,rowkey(krow),base),m,anchor=anchor)
                     for label,krow in (("selected_final",final),("selected_final_no_bias",final0)):
@@ -703,6 +717,17 @@ def self_test():
     for s in SOURCES:
         for k,m in COMBO.items():
             torch.testing.assert_close(scores[s,k],scores[s,m]+scores[s,"D4_reconstruct"]-scores[s,"D0"],atol=1e-6,rtol=1e-5)
+    # Regression guard: run() must never reuse feature_dim as a method key.
+    import ast,inspect
+    tree=ast.parse(inspect.getsource(run))
+    writes=[n for n in ast.walk(tree) if isinstance(n,ast.Name) and n.id=="feature_dim" and isinstance(n.ctx,ast.Store)]
+    assert len(writes)==2, "Unexpected feature_dim reassignment in run()"
+    feature_dim=int(d)
+    for session in range(2):
+        assert global_features(q,feature_dim).shape==(len(q),d)
+        for source,method,strength,bias in KEYS:
+            pass
+        assert isinstance(feature_dim,int)
     print("G1-G8 synthetic checks passed")
 
 def main():
