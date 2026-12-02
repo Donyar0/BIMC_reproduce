@@ -318,7 +318,10 @@ def run_dataset(args,dataset):
     desc,mask=desc_pack(d,dy,range(base),args.desc_limit)
     fit,sel,audit,train,query=split_indices(ds.labels,seed)
     # C1 same fit-only protocol as X, no test information.
-    nets,tr,clog=train_c1(x,t,desc,mask,fit,train,args,seed,tau)
+    # The outer evaluation scope disables autograd. C1 training itself
+    # requires gradients, just like fit_fronts (decorated enable_grad).
+    with torch.enable_grad():
+        nets,tr,clog=train_c1(x,t,desc,mask,fit,train,args,seed,tau)
     op=pools_from(x,train); oq=pools_from(x,query)
     bx=torch.cat([op[i] for i in fit]); by=torch.cat([torch.full((len(op[i]),),i,device=dev,dtype=torch.long) for i in fit])
     mb,_,_=build_metrics(bx,by,fit,t,args,seed)
