@@ -10,6 +10,8 @@ base-only learned control. Historical classifier statistics are sufficient
 moments, not individual image embeddings. Test cache is eval-only.
 """
 import argparse
+import ast
+import shutil
 import json
 import math
 import sys
@@ -401,6 +403,50 @@ def fit_round(x,y,t,desc,mask,args,seed,tau,beta,out):
     return nets,anchors,(chosen["metric"],chosen["method"])
 
 @torch.no_grad()
+def restore_base(checkpoint,x,y,t,args,seed,cfg,out):
+    """Resume only the completed base fit; official evaluation starts at S0.
+    Require the original J configuration and verify saved class split.
+    Do not read any official test results when restoring.
+    """
+    path=Path(checkpoint).expanduser().resolve()
+    prev=path.parent
+    saved_cfg, saved_args_text=(prev/"config.txt").read_text().rsplit("\n",1)
+    if saved_cfg!=str(cfg):
+        raise ValueError("Resume config mismatch: use the same dataset/trainer configuration")
+    saved_args=ast.literal_eval(saved_args_text)
+    skip={"output","self_test","resume_base","encode_batch","query_chunk"}
+    for k,v in vars(args).items():
+        if k not in skip and (k not in saved_args or saved_args[k]!=v):
+            raise ValueError("Resume argument mismatch for %s: saved=%r current=%r"%(k,saved_args.get(k),v))
+    # This is a local checkpoint from a previous trusted J run.
+    obj=torch.load(path,map_location=t.device)
+    meta=obj["meta"]; states=obj["models"]
+    fit,sel,audit,pools,queries=split_base(x,y,seed)
+    if (fit,sel,audit)!=(meta["fit"],meta["selection"],meta["audit"]):
+        raise ValueError("Resume class split mismatch")
+    del pools,queries
+    # C1 is the only learned module used by J. Load the original analytic
+    # buffers directly instead of refitting the kernel or other A/C nets.
+    bank=cprev.prev.Analytic.__new__(cprev.prev.Analytic)
+    torch.nn.Module.__init__(bank)
+    expected={"keys","alpha","text_risk","visual_risk","noise","basis","lowrank"}
+    if set(states["analytic"])!=expected:
+        raise ValueError("Unexpected analytic checkpoint schema")
+    for name,value in states["analytic"].items():
+        bank.register_buffer(name,value)
+    net=cprev.Residual(t.shape[1],args.width,args.steps,True,False).to(t.device)
+    net.load_state_dict(states["C1_precision_reg"],strict=True)
+    nets={"analytic":bank.eval(),"C1_precision_reg":net.eval()}
+    chosen=meta["selected"]
+    for filename in ("anchor_selection.csv","c1_train_loss.csv","selection_episodes.csv",
+                     "selection_summary.csv","audit_episodes.csv","audit_summary.csv","selected.json"):
+        shutil.copy2(prev/filename,out/filename)
+    shutil.copy2(path,out/"transfer_base.pt")
+    (out/"resumed_from.txt").write_text(str(path)+"\n")
+    print("Restored J base fit and locked selection:",path,flush=True)
+    return nets,meta["anchors"],(chosen["metric"],chosen["method"])
+
+@torch.no_grad()
 def run(args):
     from main import setup_cfg
     from utils.util import set_gpu,set_seed
@@ -436,8 +482,11 @@ def run(args):
             x=unit(x.float()); y=y.to(x.device)
             bst=support_stats(x,ids,y); mbs,tr,bv=metrics(x,y,ids,t,args,seed)
             # Enable gradients ONLY for the existing lightweight C1 fit.
-            with torch.enable_grad():
-                nets,anchors,chosen=fit_round(x,y,t,td,tm,args,seed,tau,beta,out)
+            if args.resume_base:
+                nets,anchors,chosen=restore_base(args.resume_base,x,y,t,args,seed,cfg,out)
+            else:
+                with torch.enable_grad():
+                    nets,anchors,chosen=fit_round(x,y,t,td,tm,args,seed,tau,beta,out)
             pool={int(i):x[y==int(i)] for i in ids}
             basepacks={r:base_support(pool,ids,seed+555+r*1009) for r in range(args.repeats)}
             base_classes=[pool[int(i)] for i in ids]
@@ -488,11 +537,11 @@ def run(args):
                 scores=state.scores(z); ref=scores["C1_D4"]
                 for name,sc in scores.items():
                     label=m+"_"+name
-                    rows.append(eval_row(label,sc,targets,base,start,session,rep,m,method=name))
+                    rows.append(eval_row(label,sc,targets,base,start,session,rep,m,j_method=name))
                     trans.append({"experiment":label,"session":session,"repeat":rep,"metric":m,
                                   **transitions(sc,ref,targets,base,start)})
                     if (m,name)==chosen:
-                        rows.append(eval_row("selected_final",sc,targets,base,start,session,rep,m,method=name))
+                        rows.append(eval_row("selected_final",sc,targets,base,start,session,rep,m,j_method=name))
                 del scores,ref
             del ss,classes,proto
             print("J session",session,"repeat",rep+1,"/",args.repeats,flush=True)
@@ -529,6 +578,9 @@ def self_test():
             assert v.shape==(7,nc*(step+1)) and torch.isfinite(v).all(),k
             torch.testing.assert_close(v[:1],one[k],atol=2e-4,rtol=2e-4)
         y=torch.arange(7)%(nc*(step+1))
+        # Exercise the same record call as the official evaluation, with metadata.
+        row=eval_row("self_test",scores["C1_D4"],y,nc,nc*step,step,0,"cosine",j_method="C1_D4")
+        assert row["j_method"]=="C1_D4"
         tr=transitions(scores["C1_D4"],scores["C1_D4"],y,nc,nc*step)
         assert tr["all_fixed"]==0 and tr["all_broken"]==0
     ms=Moments(); aa=[unit(torch.randn(8,d)),unit(torch.randn(5,d)),unit(torch.randn(11,d))]
@@ -564,6 +616,7 @@ def main():
     p.add_argument("--loo_temp",type=float,default=.02); p.add_argument("--margin",type=float,default=.02)
     p.add_argument("--protect_steps",type=int,default=8); p.add_argument("--protect_cap",type=float,default=.08)
     p.add_argument("--encode_batch",type=int,default=64); p.add_argument("--query_chunk",type=int,default=512)
+    p.add_argument("--resume_base",default=None,help="Reuse completed J transfer_base.pt and locked base selection")
     p.add_argument("--output",default="output/solution_j1_j8"); p.add_argument("--self_test",action="store_true")
     args=p.parse_args()
     if args.self_test: self_test(); return
