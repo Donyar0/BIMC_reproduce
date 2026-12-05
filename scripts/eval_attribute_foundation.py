@@ -153,14 +153,28 @@ def decompose(x, D, args, folder, name):
     return sp.vstack(parts, format='csr'), np.asarray(gs), iters
 
 
-def normalize_coeff(w, D):
+def normalize_coeff(w, D, allow_zero_train=False):
+    """Only all-zero TRAIN sample coefficients may have zero contribution.
+    Nonfinite values, nonzero coefficient cancellation, zero test/text rows,
+    and zero class prototypes remain errors. Never change the sparse solution.
+    """
     r = np.asarray(w @ D)
     n = np.linalg.norm(r, axis=1)
-    if (n <= 1e-12).any() or not np.isfinite(n).all():
-        raise ValueError('Zero reconstruction: reduce L1 penalty on a training-only validation subset')
+    values = w.data if sp.issparse(w) else w
+    if not np.isfinite(values).all() or not np.isfinite(n).all():
+        raise ValueError('Nonfinite attribute coefficients or reconstruction')
     if sp.issparse(w):
-        return w.multiply((1/n)[:, None]).tocsr(), r/n[:,None]
-    return w/n[:,None], r/n[:,None]
+        zero_coeff = np.asarray(w.getnnz(axis=1) == 0).ravel()
+    else:
+        zero_coeff = np.all(w == 0, axis=1)
+    invalid = n <= 1e-12
+    if invalid.any() and (not allow_zero_train or np.any(invalid & ~zero_coeff)):
+        raise ValueError('Zero/near-zero reconstruction outside permitted all-zero train rows')
+    scale = np.zeros_like(n)
+    np.divide(1, n, out=scale, where=~invalid)
+    if sp.issparse(w):
+        return w.multiply(scale[:,None]).tocsr(), r*scale[:,None]
+    return w*scale[:,None], r*scale[:,None]
 
 
 def evaluate(scores, y, name, out, classes):
@@ -210,14 +224,39 @@ def run(args):
     coeff, recon = {}, {}
     for split in ('text','test','train'):
         w,g,it=decompose(centered[split],D,args,folder,split)
-        coeff[split], recon[split]=normalize_coeff(w,D)
-        cos=(centered[split]*recon[split]).sum(1)
-        original_recon=unit(recon[split]+(mu_t if split=='text' else mu_i))
-        orig_cos=(raw[split]*original_recon).sum(1)
+        w.eliminate_zeros()
+        coeff[split], recon[split]=normalize_coeff(w,D,allow_zero_train=(split=='train'))
         nnz=np.diff(w.indptr)
-        np.savez_compressed(out/f'diagnostics_{split}.npz',centered_cosine=cos,original_cosine=orig_cos,nnz=nnz,relative_duality_gap=g)
-        diag[split]=dict(n=len(cos),mean_centered_cosine=float(cos.mean()),mean_original_cosine=float(orig_cos.mean()),mean_nnz=float(nnz.mean()),gap_p95=float(np.quantile(g,.95)),gap_max=float(g.max()),fraction_gap_above_tol=float((g>args.tol).mean()),iterations_max=max(it))
+        valid=nnz>0
+        if not valid.any():
+            raise ValueError(f'No valid reconstructions: {split}')
+        # A zero direction has no cosine. Store NaN, report valid-only means.
+        cos=np.full(len(w.indptr)-1,np.nan,dtype=np.float32)
+        orig_cos=cos.copy()
+        cos[valid]=(centered[split][valid]*recon[split][valid]).sum(1)
+        original_recon=unit(recon[split][valid]+(mu_t if split=='text' else mu_i))
+        orig_cos[valid]=(raw[split][valid]*original_recon).sum(1)
+        np.savez_compressed(out/f'diagnostics_{split}.npz',centered_cosine=cos,original_cosine=orig_cos,nnz=nnz,valid_reconstruction=valid,zero_indices=np.flatnonzero(~valid),relative_duality_gap=g)
+        diag[split]=dict(n=len(cos),n_valid=int(valid.sum()),n_zero=int((~valid).sum()),zero_pct=float(100*(~valid).mean()),mean_centered_cosine=float(cos[valid].mean()),mean_original_cosine=float(orig_cos[valid].mean()),mean_nnz=float(nnz.mean()),gap_p95=float(np.quantile(g,.95)),gap_max=float(g.max()),fraction_gap_above_tol=float((g>args.tol).mean()),iterations_max=max(it))
         print(split,diag[split],flush=True)
+        if split=='train':
+            train_valid=valid
+    # Matched-support controls are auxiliary, not replacements for the original 8 groups.
+    if not train_valid.all():
+        missing=np.flatnonzero(~train_valid)
+        print('Zero train rows (no attribute evidence):',missing.tolist(),flush=True)
+        write_csv(out/'zero_train_samples.csv',[dict(train_index=int(i),class_id=int(ty[i]),class_name=dm.class_names[int(ty[i])]) for i in missing])
+    control_rows, control_per = [], []
+    for e,x in [('E0',raw),('E1',centered)]:
+        bank=unit(mean_bank(x['train'][train_valid],ty[train_valid],C))
+        row,pc=evaluate(x['test']@bank.T,y,e+'-V-matched',out,C)
+        row['n_train']=int(train_valid.sum())
+        full_row=next(r for r in rows if r['method']==e+'-V')
+        row['delta_vs_full_pp']=row['accuracy']-full_row['accuracy']
+        control_rows.append(row);control_per.extend(pc)
+    write_csv(out/'matched_support_summary.csv',control_rows)
+    write_csv(out/'matched_support_per_class.csv',control_per)
+    np.savez_compressed(out/'train_support_mask.npz',valid=train_valid,zero_indices=np.flatnonzero(~train_valid),labels=ty)
     # All E0/E1/E2 visual banks average UNIT sample representations, then normalize.
     # Normalization of coefficients uses reconstructed feature norm, not coefficient norm.
     Bv,Rv=normalize_coeff(mean_bank(coeff['train'],ty,C),D)
@@ -234,7 +273,8 @@ def run(args):
     np.savez_compressed(out/'banks.npz',text_coeff=Bt,visual_coeff=Bv,dict=D,mu_image=mu_i,mu_text=mu_t,train_y=ty,test_y=y)
     (out/'metadata.json').write_text(json.dumps(dict(args=vars(args),class_names=list(dm.class_names),prompt=PROMPT,
         raw_sparse_cache=str(folder.resolve()),diagnostics=diag,elapsed_seconds=time.monotonic()-start,
-        note='Ordinary 100-way classification. E2 is centered reconstruction cosine, NOT original-space re-added-mean SpLiCE inference. Raw weights cached. Visual prototypes average unit per-image representations. No FSCIL or test tuning.'),indent=2),encoding='utf-8')
+        n_valid_train=int(train_valid.sum()),zero_train_indices=np.flatnonzero(~train_valid).tolist(),
+        note='Ordinary 100-way classification. E2 is centered reconstruction cosine, NOT original-space re-added-mean SpLiCE inference. Raw weights cached. Visual prototypes average unit per-image representations with all-zero train coefficients contributing zero. E0/E1 full baselines unchanged; separate matched-support controls. Reconstruction cosines exclude undefined zero directions and record counts. No FSCIL or test tuning.'),indent=2),encoding='utf-8')
     (out/'vocabulary.txt').write_text('\n'.join(words),encoding='utf-8')
     if any(v['fraction_gap_above_tol']>.05 for v in diag.values()):
         print('WARNING: solver gaps exceed tolerance for >5% of at least one split; treat E2/E3 as provisional, check convergence before conclusions.',flush=True)
@@ -247,7 +287,24 @@ def self_test():
     w,g,_=fista(xt,dt,.1,L,2000,.001);assert float(g.max())<.002
     a,r=normalize_coeff(sp.csr_matrix(w.numpy()),D);b,p=normalize_coeff(mean_bank(a,np.repeat(np.arange(3),4),3),D)
     h=(a.toarray()@D)@D.T-a.toarray();np.testing.assert_allclose((a.toarray()+h)@b.T,r@p.T,atol=2e-6)
-    print('Synthetic solver / normalized reconstruction / match+interaction identity: PASS')
+    # Verify policy C: all-zero TRAIN row contributes zero; normalizing the
+    # class average is equivalent to dropping that row, not changing others.
+    W=sp.csr_matrix(np.array([[1.,0.,0.],[0.,0.,0.],[0.,1.,0.]],dtype=np.float32))
+    eye=np.eye(3,dtype=np.float32)
+    aa,rr=normalize_coeff(W,eye,allow_zero_train=True)
+    np.testing.assert_array_equal(rr[1],np.zeros(3,dtype=np.float32))
+    labs=np.array([0,0,0])
+    _,pall=normalize_coeff(mean_bank(aa,labs,1),eye)
+    _,pvalid=normalize_coeff(mean_bank(aa[[0,2]],labs[[0,2]],1),eye)
+    np.testing.assert_allclose(pall,pvalid,atol=1e-7)
+    for bad,dd,allow in [(W,eye,False),(np.array([[1.,1.]],dtype=np.float32),np.array([[1.,0.],[-1.,0.]],dtype=np.float32),True)]:
+        try:
+            normalize_coeff(bad,dd,allow_zero_train=allow)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Invalid zero reconstruction was accepted')
+    print('Synthetic solver / normalized reconstruction / match+interaction / zero-train policy: PASS')
 
 
 if __name__=='__main__':
