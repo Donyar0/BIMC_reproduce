@@ -1,0 +1,3002 @@
+[
+  {
+    "class_name": "Black footed Albatross",
+    "global": [
+      "Large dark brown oceanic bird",
+      "Long narrow soaring wings"
+    ],
+    "local": [
+      "Dark feet and stout dark bill",
+      "Paler feathering near bill base"
+    ],
+    "variation": [
+      "Worn adult plumage may look paler",
+      "Wings spread reveal long tapered flight feathers"
+    ]
+  },
+  {
+    "class_name": "Laysan Albatross",
+    "global": [
+      "Large white-bodied bird with dark upperwings",
+      "Long slender wings and pale head"
+    ],
+    "local": [
+      "Dark eye patch on white face",
+      "Pale bill with darker tip"
+    ],
+    "variation": [
+      "Folded wings appear dark against white flanks",
+      "Spread wings reveal patterned undersides"
+    ]
+  },
+  {
+    "class_name": "Sooty Albatross",
+    "global": [
+      "Dark smoky-brown seabird with long wings",
+      "Slender elongated silhouette"
+    ],
+    "local": [
+      "Dark hooked bill",
+      "Pale crescent around eye"
+    ],
+    "variation": [
+      "Feather wear may lighten brown plumage",
+      "Long tail visible in flight"
+    ]
+  },
+  {
+    "class_name": "Groove billed Ani",
+    "global": [
+      "Glossy black bird with elongated body",
+      "Long graduated tail"
+    ],
+    "local": [
+      "Heavy curved bill with longitudinal grooves",
+      "Dark slender legs"
+    ],
+    "variation": [
+      "Dark plumage may show subtle iridescence",
+      "Tail fans or folds with posture"
+    ]
+  },
+  {
+    "class_name": "Crested Auklet",
+    "global": [
+      "Compact dark gray seabird",
+      "Rounded body and short neck"
+    ],
+    "local": [
+      "Forward-curving forehead crest",
+      "Orange bill and white facial plumes in breeding adults"
+    ],
+    "variation": [
+      "Crest and facial plumes reduced outside breeding season",
+      "Bill color varies seasonally"
+    ]
+  },
+  {
+    "class_name": "Least Auklet",
+    "global": [
+      "Very small compact seabird",
+      "Dark upperparts contrasting pale mottled underparts"
+    ],
+    "local": [
+      "Short stubby bill",
+      "Pale eye and fine white facial plumes in breeding adults"
+    ],
+    "variation": [
+      "Facial ornamentation reduced outside breeding season",
+      "Underpart mottling varies"
+    ]
+  },
+  {
+    "class_name": "Parakeet Auklet",
+    "global": [
+      "Stocky gray-and-white seabird",
+      "Rounded head and upright body"
+    ],
+    "local": [
+      "Short upturned orange bill",
+      "White feather plume behind eye in breeding adults"
+    ],
+    "variation": [
+      "Facial plume reduced in nonbreeding plumage",
+      "White throat more apparent with head angle"
+    ]
+  },
+  {
+    "class_name": "Rhinoceros Auklet",
+    "global": [
+      "Robust dark gray seabird",
+      "Paler belly and large rounded head"
+    ],
+    "local": [
+      "Thick orange bill",
+      "Small upright bill horn in breeding adults"
+    ],
+    "variation": [
+      "Horn absent outside breeding season",
+      "White facial plumes vary with season"
+    ]
+  },
+  {
+    "class_name": "Brewer Blackbird",
+    "global": [
+      "Slender dark songbird with long tail",
+      "Adult male glossy black with metallic sheen"
+    ],
+    "local": [
+      "Pale eye in adult male",
+      "Straight pointed dark bill"
+    ],
+    "variation": [
+      "Females predominantly gray-brown",
+      "Male sheen changes with illumination"
+    ]
+  },
+  {
+    "class_name": "Red winged Blackbird",
+    "global": [
+      "Adult male black with conspicuous shoulder patches",
+      "Compact long-tailed songbird"
+    ],
+    "local": [
+      "Red shoulder patch often bordered yellow in males",
+      "Pointed conical bill"
+    ],
+    "variation": [
+      "Females brown with heavy streaking",
+      "Shoulder patch partly concealed when wings folded"
+    ]
+  },
+  {
+    "class_name": "Rusty Blackbird",
+    "global": [
+      "Medium slender dark songbird",
+      "Long tail and narrow head"
+    ],
+    "local": [
+      "Pale iris",
+      "Slender pointed bill"
+    ],
+    "variation": [
+      "Rusty feather edges in fall and winter",
+      "Females grayer brown than breeding males"
+    ]
+  },
+  {
+    "class_name": "Yellow headed Blackbird",
+    "global": [
+      "Adult male black-bodied with bright yellow head and chest",
+      "Robust upright songbird"
+    ],
+    "local": [
+      "White wing patch on male",
+      "Dark pointed bill"
+    ],
+    "variation": [
+      "Females brown with restricted yellow on head and breast",
+      "Immatures may show mottled coloration"
+    ]
+  },
+  {
+    "class_name": "Bobolink",
+    "global": [
+      "Compact grassland songbird",
+      "Breeding male black with pale back patches"
+    ],
+    "local": [
+      "Buff-yellow nape in breeding male",
+      "Short conical bill"
+    ],
+    "variation": [
+      "Females and nonbreeding males buff with dark streaking",
+      "Pale wing and back patches vary seasonally"
+    ]
+  },
+  {
+    "class_name": "Indigo Bunting",
+    "global": [
+      "Small compact finch-like bird",
+      "Breeding male rich blue overall"
+    ],
+    "local": [
+      "Short conical bill",
+      "Darker wing and tail feathers"
+    ],
+    "variation": [
+      "Females brown with subtle streaking",
+      "Molting males may show patchy blue and brown"
+    ]
+  },
+  {
+    "class_name": "Lazuli Bunting",
+    "global": [
+      "Small colorful songbird",
+      "Adult male blue above with warm orange breast"
+    ],
+    "local": [
+      "Two pale wing bars",
+      "Short conical bill"
+    ],
+    "variation": [
+      "Females brownish with paler wing bars",
+      "Breast color less intense in immature birds"
+    ]
+  },
+  {
+    "class_name": "Painted Bunting",
+    "global": [
+      "Small vividly colored finch-like bird",
+      "Adult male blue head green back and red underparts"
+    ],
+    "local": [
+      "Short thick conical bill",
+      "Contrasting colored body regions"
+    ],
+    "variation": [
+      "Females and immature males predominantly green",
+      "Male plumage intensity varies with age"
+    ]
+  },
+  {
+    "class_name": "Cardinal",
+    "global": [
+      "Robust crested songbird",
+      "Adult male bright red with long tail"
+    ],
+    "local": [
+      "Tall pointed crest",
+      "Thick reddish conical bill and dark facial mask"
+    ],
+    "variation": [
+      "Females brownish with reddish accents",
+      "Crest erect or flattened"
+    ]
+  },
+  {
+    "class_name": "Spotted Catbird",
+    "global": [
+      "Green-bodied bird with compact rounded silhouette",
+      "Pale spotted underparts"
+    ],
+    "local": [
+      "Stout pale bill",
+      "Distinct pale markings on breast and belly"
+    ],
+    "variation": [
+      "Spotting may be partly hidden by posture",
+      "Green plumage appears brighter in direct light"
+    ]
+  },
+  {
+    "class_name": "Gray Catbird",
+    "global": [
+      "Slender slate-gray songbird",
+      "Long dark tail and rounded body"
+    ],
+    "local": [
+      "Black cap",
+      "Rust-colored undertail coverts"
+    ],
+    "variation": [
+      "Tail cocked or lowered",
+      "Rust undertail patch visible from below"
+    ]
+  },
+  {
+    "class_name": "Yellow breasted Chat",
+    "global": [
+      "Large chunky songbird with olive upperparts",
+      "Bright yellow throat and breast"
+    ],
+    "local": [
+      "Bold pale markings around eye",
+      "Thick dark bill"
+    ],
+    "variation": [
+      "Yellow saturation varies among individuals",
+      "Long tail and white belly visible in different poses"
+    ]
+  },
+  {
+    "class_name": "Eastern Towhee",
+    "global": [
+      "Large long-tailed sparrow-like bird",
+      "Dark upperparts with rusty sides and white belly"
+    ],
+    "local": [
+      "White patches on folded wings",
+      "Thick conical bill and often reddish eye"
+    ],
+    "variation": [
+      "Females brown where males are black",
+      "Tail corners visible when fanned"
+    ]
+  },
+  {
+    "class_name": "Chuck will Widow",
+    "global": [
+      "Mottled brown nocturnal bird",
+      "Flattened broad head and elongated body"
+    ],
+    "local": [
+      "Tiny bill with broad mouth",
+      "Intricate camouflage-like feather patterns"
+    ],
+    "variation": [
+      "Resting body compressed against surface",
+      "Long wings and tail revealed in flight"
+    ]
+  },
+  {
+    "class_name": "Brandt Cormorant",
+    "global": [
+      "Large dark waterbird",
+      "Long neck and slender body"
+    ],
+    "local": [
+      "Hooked bill",
+      "Blue throat pouch in breeding adults"
+    ],
+    "variation": [
+      "Breeding adults may show white facial filaments",
+      "Nonbreeding throat less intensely colored"
+    ]
+  },
+  {
+    "class_name": "Red faced Cormorant",
+    "global": [
+      "Slender dark seabird with long neck",
+      "Glossy blackish body"
+    ],
+    "local": [
+      "Red bare facial skin",
+      "Small crests in breeding adults"
+    ],
+    "variation": [
+      "Facial coloration duller outside breeding season",
+      "Crests vary in prominence"
+    ]
+  },
+  {
+    "class_name": "Pelagic Cormorant",
+    "global": [
+      "Slender black seabird with narrow neck",
+      "Elongated low body"
+    ],
+    "local": [
+      "Thin hooked bill",
+      "White flank patches in breeding adults"
+    ],
+    "variation": [
+      "White flank patches absent outside breeding season",
+      "Dark plumage can show green-purple sheen"
+    ]
+  },
+  {
+    "class_name": "Bronzed Cowbird",
+    "global": [
+      "Stocky dark songbird",
+      "Adult male glossy black with thick neck"
+    ],
+    "local": [
+      "Red iris in adults",
+      "Short stout pointed bill"
+    ],
+    "variation": [
+      "Females darker gray-brown",
+      "Male neck feathers puff during display"
+    ]
+  },
+  {
+    "class_name": "Shiny Cowbird",
+    "global": [
+      "Compact dark songbird",
+      "Adult male glossy violet-black"
+    ],
+    "local": [
+      "Short pointed conical bill",
+      "Dark eyes"
+    ],
+    "variation": [
+      "Females gray-brown",
+      "Male iridescence depends on viewing angle"
+    ]
+  },
+  {
+    "class_name": "Brown Creeper",
+    "global": [
+      "Small slender brown bird with pale belly",
+      "Mottled bark-like upperparts"
+    ],
+    "local": [
+      "Thin downcurved bill",
+      "Stiff pointed tail"
+    ],
+    "variation": [
+      "Tail braces against vertical surfaces",
+      "Pale underside more visible from side"
+    ]
+  },
+  {
+    "class_name": "American Crow",
+    "global": [
+      "Large all-black corvid",
+      "Robust body and broad wings"
+    ],
+    "local": [
+      "Strong straight dark bill",
+      "Black legs and rounded tail outline"
+    ],
+    "variation": [
+      "Feather sheen changes with light",
+      "Tail spread or folded"
+    ]
+  },
+  {
+    "class_name": "Fish Crow",
+    "global": [
+      "Medium all-black corvid",
+      "Compact body with relatively slender profile"
+    ],
+    "local": [
+      "Dark bill and legs",
+      "Smooth black head feathers"
+    ],
+    "variation": [
+      "Iridescent sheen may appear in strong light",
+      "Wing and tail outlines change with flight posture"
+    ]
+  },
+  {
+    "class_name": "Black billed Cuckoo",
+    "global": [
+      "Slender long-tailed brown bird",
+      "Pale underparts and smooth upperparts"
+    ],
+    "local": [
+      "Dark slightly curved bill",
+      "Red orbital ring in adults"
+    ],
+    "variation": [
+      "Juveniles may have duller eye rings",
+      "Small pale tail spots visible underneath"
+    ]
+  },
+  {
+    "class_name": "Mangrove Cuckoo",
+    "global": [
+      "Slender long-tailed bird with gray-brown upperparts",
+      "Buff-toned underparts"
+    ],
+    "local": [
+      "Dark facial mask through eye",
+      "Long tail with bold pale spots below"
+    ],
+    "variation": [
+      "Buff coloration varies in intensity",
+      "Tail pattern exposed when viewed from below"
+    ]
+  },
+  {
+    "class_name": "Yellow billed Cuckoo",
+    "global": [
+      "Slender brown-backed bird with white underparts",
+      "Long graduated tail"
+    ],
+    "local": [
+      "Yellow lower mandible",
+      "Large white spots on underside of tail"
+    ],
+    "variation": [
+      "Rusty wing feathers more visible in flight",
+      "Bill color less distinct in some young birds"
+    ]
+  },
+  {
+    "class_name": "Gray crowned Rosy Finch",
+    "global": [
+      "Stocky dark brown finch",
+      "Rosy accents on body and wings"
+    ],
+    "local": [
+      "Gray crown contrasting dark forehead",
+      "Short conical bill"
+    ],
+    "variation": [
+      "Pink plumage varies with sex and age",
+      "Bill color changes seasonally"
+    ]
+  },
+  {
+    "class_name": "Purple Finch",
+    "global": [
+      "Compact finch with rounded head",
+      "Adult male raspberry-red wash on head and torso"
+    ],
+    "local": [
+      "Thick conical bill",
+      "Short notched tail"
+    ],
+    "variation": [
+      "Females brown with strong streaking and pale eyebrow",
+      "Immature males resemble females"
+    ]
+  },
+  {
+    "class_name": "Northern Flicker",
+    "global": [
+      "Large brownish woodpecker",
+      "Spotted underparts and barred back"
+    ],
+    "local": [
+      "Black chest crescent",
+      "White rump patch"
+    ],
+    "variation": [
+      "Yellow or reddish flight feather shafts by form",
+      "Male facial stripe varies geographically"
+    ]
+  },
+  {
+    "class_name": "Acadian Flycatcher",
+    "global": [
+      "Small olive-green flycatcher",
+      "Pale underside and compact upright silhouette"
+    ],
+    "local": [
+      "Broad relatively flat bill",
+      "Pale wing bars and narrow eye ring"
+    ],
+    "variation": [
+      "Wing bars may be buff or pale",
+      "Olive tones vary with feather wear"
+    ]
+  },
+  {
+    "class_name": "Great Crested Flycatcher",
+    "global": [
+      "Medium upright bird with grayish head and yellow belly",
+      "Olive-brown back and rusty tail"
+    ],
+    "local": [
+      "Short raised head crest",
+      "Broad bill and rufous wing edges"
+    ],
+    "variation": [
+      "Crest raised or flattened",
+      "Rusty tail most visible from below or in flight"
+    ]
+  },
+  {
+    "class_name": "Least Flycatcher",
+    "global": [
+      "Small gray-olive songbird",
+      "Compact body with pale underside"
+    ],
+    "local": [
+      "Distinct pale eye ring",
+      "Two pale wing bars and short bill"
+    ],
+    "variation": [
+      "Wing bars brighter in fresh plumage",
+      "Crown and tail posture vary"
+    ]
+  },
+  {
+    "class_name": "Olive sided Flycatcher",
+    "global": [
+      "Large upright flycatcher",
+      "Dark olive sides contrasting pale central chest"
+    ],
+    "local": [
+      "Broad bill with pale lower portion",
+      "Dark vest-like flanks"
+    ],
+    "variation": [
+      "White rump-side tufts sometimes visible",
+      "Crown feathers may rise"
+    ]
+  },
+  {
+    "class_name": "Scissor tailed Flycatcher",
+    "global": [
+      "Slender pale gray bird with exceptionally long forked tail",
+      "Pale underparts with salmon accents"
+    ],
+    "local": [
+      "Dark wings",
+      "Pinkish flanks or underwing areas"
+    ],
+    "variation": [
+      "Juveniles have shorter tails",
+      "Tail spread reveals deep fork"
+    ]
+  },
+  {
+    "class_name": "Vermilion Flycatcher",
+    "global": [
+      "Small compact bird",
+      "Adult male vivid red head and underparts with dark back"
+    ],
+    "local": [
+      "Dark mask through eye",
+      "Short broad bill"
+    ],
+    "variation": [
+      "Females gray-brown above with streaked chest and pinkish lower belly",
+      "Immature males may show patchy red"
+    ]
+  },
+  {
+    "class_name": "Yellow bellied Flycatcher",
+    "global": [
+      "Small olive-colored songbird",
+      "Yellowish throat and belly"
+    ],
+    "local": [
+      "Pale eye ring",
+      "Two distinct pale wing bars"
+    ],
+    "variation": [
+      "Yellow saturation varies with plumage wear",
+      "Wing bars may appear buff in fresh feathers"
+    ]
+  },
+  {
+    "class_name": "Frigatebird",
+    "global": [
+      "Large dark seabird with extremely long pointed wings",
+      "Deeply forked tail"
+    ],
+    "local": [
+      "Long hooked bill",
+      "Male throat pouch in breeding condition"
+    ],
+    "variation": [
+      "Females often show white chest",
+      "Male red pouch may be inflated or deflated"
+    ]
+  },
+  {
+    "class_name": "Northern Fulmar",
+    "global": [
+      "Stocky gull-like seabird",
+      "Broad wings and short thick neck"
+    ],
+    "local": [
+      "Tubular nostrils atop stout bill",
+      "Rounded head"
+    ],
+    "variation": [
+      "Light and dark plumage forms",
+      "Wing spread shows broad flight silhouette"
+    ]
+  },
+  {
+    "class_name": "Gadwall",
+    "global": [
+      "Medium dabbling duck with low rounded body",
+      "Male finely patterned gray-brown plumage"
+    ],
+    "local": [
+      "White wing speculum",
+      "Male black rear body"
+    ],
+    "variation": [
+      "Female mottled brown with orange-edged bill",
+      "White wing patch more visible in flight"
+    ]
+  },
+  {
+    "class_name": "American Goldfinch",
+    "global": [
+      "Small finch with short tail",
+      "Breeding male bright yellow and black"
+    ],
+    "local": [
+      "Black forehead cap in breeding male",
+      "Black wings with pale markings"
+    ],
+    "variation": [
+      "Winter plumage dull olive-brown",
+      "Females less intensely yellow"
+    ]
+  },
+  {
+    "class_name": "European Goldfinch",
+    "global": [
+      "Small colorful finch",
+      "Buff-brown body with black-white head pattern"
+    ],
+    "local": [
+      "Red facial mask in adults",
+      "Bright yellow wing band"
+    ],
+    "variation": [
+      "Juveniles lack adult red facial mask",
+      "Wing band visible with folded or spread wings"
+    ]
+  },
+  {
+    "class_name": "Boat tailed Grackle",
+    "global": [
+      "Large long-tailed songbird",
+      "Adult male glossy dark plumage"
+    ],
+    "local": [
+      "Long keel-shaped tail",
+      "Pointed dark bill"
+    ],
+    "variation": [
+      "Females brown with darker wings",
+      "Male tail spread changes apparent shape"
+    ]
+  },
+  {
+    "class_name": "Eared Grebe",
+    "global": [
+      "Small diving waterbird",
+      "Breeding plumage dark head and chestnut sides"
+    ],
+    "local": [
+      "Red eye and fine pointed bill",
+      "Golden ear plumes in breeding adults"
+    ],
+    "variation": [
+      "Nonbreeding plumage gray-white with reduced golden plumes",
+      "Neck stretched or retracted"
+    ]
+  },
+  {
+    "class_name": "Horned Grebe",
+    "global": [
+      "Small compact diving bird",
+      "Breeding adults dark head and reddish neck"
+    ],
+    "local": [
+      "Golden lateral head tufts",
+      "Red eye and short straight bill"
+    ],
+    "variation": [
+      "Nonbreeding head black above and white below",
+      "Golden tufts absent in winter"
+    ]
+  },
+  {
+    "class_name": "Pied billed Grebe",
+    "global": [
+      "Small stocky brownish diving bird",
+      "Short neck and rounded body"
+    ],
+    "local": [
+      "Thick pale bill with dark band in breeding adults",
+      "Dark throat patch in breeding plumage"
+    ],
+    "variation": [
+      "Bill band reduced outside breeding season",
+      "Young birds may show striped head patterns"
+    ]
+  },
+  {
+    "class_name": "Western Grebe",
+    "global": [
+      "Large slender diving bird with very long neck",
+      "Black-and-white body pattern"
+    ],
+    "local": [
+      "Long pointed yellowish bill",
+      "Dark cap around eye"
+    ],
+    "variation": [
+      "Neck extended or folded",
+      "Dark cap boundary visible in profile"
+    ]
+  },
+  {
+    "class_name": "Blue Grosbeak",
+    "global": [
+      "Stocky finch-like songbird",
+      "Adult male deep blue overall"
+    ],
+    "local": [
+      "Large thick conical bill",
+      "Rust-colored wing bars"
+    ],
+    "variation": [
+      "Females brown with warmer wing bars",
+      "Immature males mottled brown and blue"
+    ]
+  },
+  {
+    "class_name": "Evening Grosbeak",
+    "global": [
+      "Large heavy-bodied finch",
+      "Adult male yellow body with black-white wings"
+    ],
+    "local": [
+      "Very thick pale conical bill",
+      "Broad yellow eyebrow in male"
+    ],
+    "variation": [
+      "Females grayish with yellow accents",
+      "Bill color changes seasonally"
+    ]
+  },
+  {
+    "class_name": "Pine Grosbeak",
+    "global": [
+      "Large plump finch",
+      "Adult male rosy-red with gray wings"
+    ],
+    "local": [
+      "Thick rounded dark bill",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Females gray with yellow-orange head and rump",
+      "Young males may resemble females"
+    ]
+  },
+  {
+    "class_name": "Rose breasted Grosbeak",
+    "global": [
+      "Stocky songbird",
+      "Adult male black and white with pink-red breast patch"
+    ],
+    "local": [
+      "Large pale triangular bill",
+      "White wing patches"
+    ],
+    "variation": [
+      "Females brown and heavily streaked with pale eyebrow",
+      "Nonbreeding males may show brown feather edges"
+    ]
+  },
+  {
+    "class_name": "Pigeon Guillemot",
+    "global": [
+      "Compact dark seabird",
+      "Breeding adult mostly black"
+    ],
+    "local": [
+      "Large white wing patch",
+      "Bright red feet and slender dark bill"
+    ],
+    "variation": [
+      "Nonbreeding plumage paler and mottled",
+      "White wing patch visible in flight"
+    ]
+  },
+  {
+    "class_name": "California Gull",
+    "global": [
+      "Medium gray-backed white gull",
+      "Long wings and pale body"
+    ],
+    "local": [
+      "Yellow bill with black and red markings in adults",
+      "Yellowish legs"
+    ],
+    "variation": [
+      "Immatures mottled brown",
+      "Head may show winter streaking"
+    ]
+  },
+  {
+    "class_name": "Glaucous winged Gull",
+    "global": [
+      "Large pale gray-and-white gull",
+      "Broad wings with gray tips"
+    ],
+    "local": [
+      "Heavy yellow bill with red spot in adults",
+      "Pinkish legs"
+    ],
+    "variation": [
+      "Immatures gray-brown",
+      "Adult head may be mottled in winter"
+    ]
+  },
+  {
+    "class_name": "Heermann Gull",
+    "global": [
+      "Medium gull with dark gray body",
+      "Adult breeding head white contrasting gray wings"
+    ],
+    "local": [
+      "Bright red bill with dark tip",
+      "Dark legs"
+    ],
+    "variation": [
+      "Nonbreeding head grayish",
+      "Immatures largely dark brown"
+    ]
+  },
+  {
+    "class_name": "Herring Gull",
+    "global": [
+      "Large white-bodied gray-backed gull",
+      "Long broad wings"
+    ],
+    "local": [
+      "Yellow bill with red spot in adults",
+      "Black wing tips with white spots"
+    ],
+    "variation": [
+      "Immatures mottled brown",
+      "Winter adults may have streaked head"
+    ]
+  },
+  {
+    "class_name": "Ivory Gull",
+    "global": [
+      "Compact predominantly white gull",
+      "Smooth pale body and wings"
+    ],
+    "local": [
+      "Dark legs",
+      "Short thick bill with colored tip"
+    ],
+    "variation": [
+      "Young birds have dark speckles",
+      "Adult white plumage may look gray in shadow"
+    ]
+  },
+  {
+    "class_name": "Ring billed Gull",
+    "global": [
+      "Medium white-bodied gull with pale gray wings",
+      "Compact long-winged outline"
+    ],
+    "local": [
+      "Black ring near tip of yellow adult bill",
+      "Yellowish legs"
+    ],
+    "variation": [
+      "Immatures show brown mottling",
+      "Winter adults may have head streaks"
+    ]
+  },
+  {
+    "class_name": "Slaty backed Gull",
+    "global": [
+      "Large gull with dark slate-gray upperparts",
+      "White head and underbody"
+    ],
+    "local": [
+      "Pink legs and stout yellow bill",
+      "White spots on dark flight feathers"
+    ],
+    "variation": [
+      "Winter head may be streaked",
+      "Immatures brown mottled"
+    ]
+  },
+  {
+    "class_name": "Western Gull",
+    "global": [
+      "Large heavy gull with dark gray back",
+      "White head and broad chest"
+    ],
+    "local": [
+      "Thick yellow bill with red spot",
+      "Pink legs and dark wingtips"
+    ],
+    "variation": [
+      "Immature plumage brown and mottled",
+      "Adult gray back varies in shade"
+    ]
+  },
+  {
+    "class_name": "Anna Hummingbird",
+    "global": [
+      "Small compact hummingbird with green upperparts",
+      "Gray-green underside"
+    ],
+    "local": [
+      "Straight slender bill",
+      "Iridescent rose-red crown and throat in adult male"
+    ],
+    "variation": [
+      "Females have less extensive throat color",
+      "Iridescent feathers change color with angle"
+    ]
+  },
+  {
+    "class_name": "Ruby throated Hummingbird",
+    "global": [
+      "Small slender green hummingbird",
+      "Pale underparts"
+    ],
+    "local": [
+      "Long straight dark bill",
+      "Iridescent red throat in adult male"
+    ],
+    "variation": [
+      "Females lack extensive red throat",
+      "Male gorget looks dark from some angles"
+    ]
+  },
+  {
+    "class_name": "Rufous Hummingbird",
+    "global": [
+      "Small compact hummingbird",
+      "Adult male largely warm rusty orange"
+    ],
+    "local": [
+      "Straight slender bill",
+      "Iridescent orange-red throat in male"
+    ],
+    "variation": [
+      "Females and young birds greener above",
+      "Throat color changes with light angle"
+    ]
+  },
+  {
+    "class_name": "Green Violetear",
+    "global": [
+      "Medium green hummingbird",
+      "Metallic green body"
+    ],
+    "local": [
+      "Violet-blue patch around ear region",
+      "Slender straight bill"
+    ],
+    "variation": [
+      "Iridescent colors change with viewing angle",
+      "Ear patch more visible in side view"
+    ]
+  },
+  {
+    "class_name": "Long tailed Jaeger",
+    "global": [
+      "Slender seabird with pointed wings",
+      "Breeding adults with pale body and dark cap"
+    ],
+    "local": [
+      "Very long central tail feathers in breeding adults",
+      "Short dark bill"
+    ],
+    "variation": [
+      "Immatures variable brown or gray plumage",
+      "Tail streamers shorter outside breeding condition"
+    ]
+  },
+  {
+    "class_name": "Pomarine Jaeger",
+    "global": [
+      "Robust long-winged seabird",
+      "Broad chest and heavy profile"
+    ],
+    "local": [
+      "Stout bill",
+      "Twisted elongated central tail feathers in breeding adults"
+    ],
+    "variation": [
+      "Light and dark plumage forms",
+      "Juveniles often barred with no long tail ornaments"
+    ]
+  },
+  {
+    "class_name": "Blue Jay",
+    "global": [
+      "Medium crested blue-and-white bird",
+      "Long tail and patterned wings"
+    ],
+    "local": [
+      "Black collar around neck",
+      "Blue crest and barred wings"
+    ],
+    "variation": [
+      "Crest raised or flattened",
+      "White tail edges visible when spread"
+    ]
+  },
+  {
+    "class_name": "Florida Jay",
+    "global": [
+      "Medium blue-gray jay with long tail",
+      "Blue head and wings contrasting gray back"
+    ],
+    "local": [
+      "Uncrested rounded head",
+      "Pale throat and dark bill"
+    ],
+    "variation": [
+      "Young birds may have grayer head",
+      "Blue intensity varies with light"
+    ]
+  },
+  {
+    "class_name": "Green Jay",
+    "global": [
+      "Medium colorful jay",
+      "Green body with blue-black head"
+    ],
+    "local": [
+      "Black throat and face markings",
+      "Yellowish eye and long tail"
+    ],
+    "variation": [
+      "Yellow outer tail feathers more visible when spread",
+      "Blue head patches vary by form"
+    ]
+  },
+  {
+    "class_name": "Dark eyed Junco",
+    "global": [
+      "Small rounded sparrow-like bird",
+      "Dark hood or upperparts contrasting pale belly"
+    ],
+    "local": [
+      "Short pale pinkish bill",
+      "White outer tail feathers"
+    ],
+    "variation": [
+      "Gray brown or hooded geographic forms",
+      "Females often duller than males"
+    ]
+  },
+  {
+    "class_name": "Tropical Kingbird",
+    "global": [
+      "Medium upright flycatcher",
+      "Gray head olive back and bright yellow belly"
+    ],
+    "local": [
+      "Broad dark bill",
+      "Long slightly notched tail"
+    ],
+    "variation": [
+      "Yellow intensity varies",
+      "Crown patch often concealed"
+    ]
+  },
+  {
+    "class_name": "Gray Kingbird",
+    "global": [
+      "Medium gray-and-white flycatcher",
+      "Upright body with pale underparts"
+    ],
+    "local": [
+      "Large heavy dark bill",
+      "Dark eye stripe"
+    ],
+    "variation": [
+      "Crown feathers may rise",
+      "Concealed crown patch rarely visible"
+    ]
+  },
+  {
+    "class_name": "Belted Kingfisher",
+    "global": [
+      "Stocky blue-gray waterbird with shaggy crest",
+      "White throat and chest"
+    ],
+    "local": [
+      "Heavy pointed bill",
+      "Blue-gray breast band"
+    ],
+    "variation": [
+      "Females have additional rusty breast band",
+      "Crest erect or flattened"
+    ]
+  },
+  {
+    "class_name": "Green Kingfisher",
+    "global": [
+      "Small green-backed kingfisher",
+      "White underparts and compact body"
+    ],
+    "local": [
+      "Long straight dark bill",
+      "White markings on wings"
+    ],
+    "variation": [
+      "Males show rusty chest band",
+      "Females have green chest bands"
+    ]
+  },
+  {
+    "class_name": "Pied Kingfisher",
+    "global": [
+      "Medium striking black-and-white kingfisher",
+      "Crested head and compact body"
+    ],
+    "local": [
+      "Long straight black bill",
+      "Dark breast bands"
+    ],
+    "variation": [
+      "Males generally have two breast bands",
+      "Females often show one interrupted band"
+    ]
+  },
+  {
+    "class_name": "Ringed Kingfisher",
+    "global": [
+      "Large stocky blue-gray kingfisher",
+      "Prominent crest and rusty underparts"
+    ],
+    "local": [
+      "Massive straight bill",
+      "White neck collar"
+    ],
+    "variation": [
+      "Females show additional blue-gray breast band",
+      "Crest varies with posture"
+    ]
+  },
+  {
+    "class_name": "White breasted Kingfisher",
+    "global": [
+      "Medium brightly colored bird",
+      "Chestnut body with turquoise-blue upperparts"
+    ],
+    "local": [
+      "Large red bill",
+      "White throat and breast patch"
+    ],
+    "variation": [
+      "Blue wing panels visible in flight",
+      "Color saturation varies with lighting"
+    ]
+  },
+  {
+    "class_name": "Red legged Kittiwake",
+    "global": [
+      "Small white-bodied gray-backed gull",
+      "Compact rounded head"
+    ],
+    "local": [
+      "Bright red legs",
+      "Short yellow bill and dark wingtips"
+    ],
+    "variation": [
+      "Young birds have darker bill coloration",
+      "Red legs may be hidden when sitting"
+    ]
+  },
+  {
+    "class_name": "Horned Lark",
+    "global": [
+      "Small ground bird with sandy brown back",
+      "Pale underparts and patterned face"
+    ],
+    "local": [
+      "Dark facial mask and chest band",
+      "Small horn-like head tufts in adults"
+    ],
+    "variation": [
+      "Tufts often flattened or less visible",
+      "Face may be yellowish or white by form"
+    ]
+  },
+  {
+    "class_name": "Pacific Loon",
+    "global": [
+      "Large streamlined diving bird",
+      "Breeding adult gray head and dark patterned back"
+    ],
+    "local": [
+      "Straight pointed bill",
+      "Black throat with pale neck stripes"
+    ],
+    "variation": [
+      "Nonbreeding plumage gray above and pale below",
+      "Neck pattern reduced outside breeding season"
+    ]
+  },
+  {
+    "class_name": "Mallard",
+    "global": [
+      "Medium broad-bodied duck",
+      "Male breeding plumage green head and gray body"
+    ],
+    "local": [
+      "Broad flat bill",
+      "Blue-purple wing speculum"
+    ],
+    "variation": [
+      "Females mottled brown",
+      "Males in eclipse plumage become browner"
+    ]
+  },
+  {
+    "class_name": "Western Meadowlark",
+    "global": [
+      "Stocky ground songbird",
+      "Brown streaked back and yellow chest"
+    ],
+    "local": [
+      "Bold black V-shaped breast marking",
+      "Long pointed bill"
+    ],
+    "variation": [
+      "Breast marking less distinct in fresh nonbreeding feathers",
+      "Yellow saturation varies"
+    ]
+  },
+  {
+    "class_name": "Hooded Merganser",
+    "global": [
+      "Small diving duck with large expandable crest",
+      "Male black-white head and chestnut sides"
+    ],
+    "local": [
+      "Narrow serrated bill",
+      "White fan-shaped crest patch in male"
+    ],
+    "variation": [
+      "Females brown with reddish crest",
+      "Crest expanded or compressed"
+    ]
+  },
+  {
+    "class_name": "Red breasted Merganser",
+    "global": [
+      "Slender diving duck with long neck",
+      "Shaggy crest and streamlined body"
+    ],
+    "local": [
+      "Long narrow reddish bill",
+      "Male rusty streaked breast"
+    ],
+    "variation": [
+      "Females gray-brown with rusty head",
+      "Crest may lie flat against head"
+    ]
+  },
+  {
+    "class_name": "Mockingbird",
+    "global": [
+      "Slender gray songbird with long tail",
+      "Pale gray-white underparts"
+    ],
+    "local": [
+      "White wing patches",
+      "Thin dark bill"
+    ],
+    "variation": [
+      "White outer tail feathers visible when spread",
+      "Juvenile breast may show spotting"
+    ]
+  },
+  {
+    "class_name": "Nighthawk",
+    "global": [
+      "Slim long-winged mottled bird",
+      "Camouflaged brown-gray plumage"
+    ],
+    "local": [
+      "Broad pale wing bars on flight feathers",
+      "Small bill and broad mouth"
+    ],
+    "variation": [
+      "Wing bars vary by sex and age",
+      "Elongated wings most visible in flight"
+    ]
+  },
+  {
+    "class_name": "Clark Nutcracker",
+    "global": [
+      "Medium gray corvid with black wings",
+      "Compact pale gray body"
+    ],
+    "local": [
+      "Long pointed black bill",
+      "White patches on wings and tail"
+    ],
+    "variation": [
+      "White wing panels exposed during flight",
+      "Young birds may show duller gray plumage"
+    ]
+  },
+  {
+    "class_name": "White breasted Nuthatch",
+    "global": [
+      "Small compact tree-climbing bird",
+      "Blue-gray back and white underparts"
+    ],
+    "local": [
+      "Black or dark gray cap",
+      "Long pointed bill"
+    ],
+    "variation": [
+      "Female cap often grayer",
+      "Rusty undertail feathers visible from below"
+    ]
+  },
+  {
+    "class_name": "Baltimore Oriole",
+    "global": [
+      "Medium slender songbird",
+      "Adult male orange and black"
+    ],
+    "local": [
+      "Black head and back in male",
+      "White wing bar"
+    ],
+    "variation": [
+      "Females yellow-orange with olive-brown back",
+      "Immature males show variable black patches"
+    ]
+  },
+  {
+    "class_name": "Hooded Oriole",
+    "global": [
+      "Slender long-tailed songbird",
+      "Adult male yellow-orange body with black throat"
+    ],
+    "local": [
+      "Downcurved pointed bill",
+      "White wing bars on dark wings"
+    ],
+    "variation": [
+      "Females olive-yellow with pale underparts",
+      "Male orange intensity varies geographically"
+    ]
+  },
+  {
+    "class_name": "Orchard Oriole",
+    "global": [
+      "Small slender oriole-like bird",
+      "Adult male black and rich chestnut"
+    ],
+    "local": [
+      "Pointed slightly curved bill",
+      "Dark wings with pale bars"
+    ],
+    "variation": [
+      "Females yellow-green",
+      "Young males may show yellow body with black throat"
+    ]
+  },
+  {
+    "class_name": "Scott Oriole",
+    "global": [
+      "Medium slender songbird",
+      "Adult male black head and bright yellow lower body"
+    ],
+    "local": [
+      "White wing bars",
+      "Long pointed bill"
+    ],
+    "variation": [
+      "Females olive-yellow with darker wings",
+      "Immature males show variable black plumage"
+    ]
+  },
+  {
+    "class_name": "Ovenbird",
+    "global": [
+      "Small rounded ground songbird",
+      "Olive-brown back and strongly streaked pale belly"
+    ],
+    "local": [
+      "Orange crown stripe edged dark",
+      "Bold pale eye ring"
+    ],
+    "variation": [
+      "Crown stripe may be concealed by feathers",
+      "Streaks more visible from front"
+    ]
+  },
+  {
+    "class_name": "Brown Pelican",
+    "global": [
+      "Large brown-gray waterbird",
+      "Long broad wings and bulky body"
+    ],
+    "local": [
+      "Very long bill with expandable throat pouch",
+      "Long neck and webbed feet"
+    ],
+    "variation": [
+      "Adult head and neck color changes seasonally",
+      "Young birds generally browner"
+    ]
+  },
+  {
+    "class_name": "White Pelican",
+    "global": [
+      "Very large white waterbird",
+      "Broad wings and long neck"
+    ],
+    "local": [
+      "Huge orange-yellow bill and throat pouch",
+      "Black flight feathers"
+    ],
+    "variation": [
+      "Breeding adults may develop bill plate",
+      "Black wing feathers exposed in flight"
+    ]
+  },
+  {
+    "class_name": "Western Wood Pewee",
+    "global": [
+      "Small slender gray-brown flycatcher",
+      "Upright body with pale belly"
+    ],
+    "local": [
+      "Two subtle wing bars",
+      "Broad pointed bill"
+    ],
+    "variation": [
+      "Wing bars vary with feather freshness",
+      "Crown feathers may form slight peak"
+    ]
+  },
+  {
+    "class_name": "Sayornis",
+    "global": [
+      "Small upright gray-brown flycatcher",
+      "Plain compact body and relatively long tail"
+    ],
+    "local": [
+      "Broad dark bill",
+      "Contrasting head and belly tones in some forms"
+    ],
+    "variation": [
+      "Dark-headed and gray-brown forms occur within genus",
+      "Tail position varies with perching posture"
+    ]
+  },
+  {
+    "class_name": "American Pipit",
+    "global": [
+      "Small slender brownish ground bird",
+      "Streaked pale underparts and long legs"
+    ],
+    "local": [
+      "Thin pointed bill",
+      "Pale eyebrow and white outer tail feathers"
+    ],
+    "variation": [
+      "Breeding plumage may be warmer and less streaked",
+      "Winter plumage often grayer"
+    ]
+  },
+  {
+    "class_name": "Whip poor Will",
+    "global": [
+      "Mottled brown nocturnal bird",
+      "Broad flattened head and compact resting silhouette"
+    ],
+    "local": [
+      "Small bill with wide mouth",
+      "Pale throat markings and patterned tail"
+    ],
+    "variation": [
+      "Male outer tail corners whiter than female",
+      "Wing and tail patterns revealed in flight"
+    ]
+  },
+  {
+    "class_name": "Horned Puffin",
+    "global": [
+      "Compact black-and-white seabird",
+      "Large colorful triangular bill in breeding adults"
+    ],
+    "local": [
+      "Dark horn-like projection above eye in breeding condition",
+      "White face contrasting black cap"
+    ],
+    "variation": [
+      "Winter bill becomes smaller and duller",
+      "Facial skin ornamentation reduced outside breeding season"
+    ]
+  },
+  {
+    "class_name": "Common Raven",
+    "global": [
+      "Large heavy all-black corvid",
+      "Broad wings and long wedge-shaped tail"
+    ],
+    "local": [
+      "Heavy curved dark bill",
+      "Shaggy throat feathers"
+    ],
+    "variation": [
+      "Throat feathers may be sleek or ruffled",
+      "Wedge tail most evident in flight"
+    ]
+  },
+  {
+    "class_name": "White necked Raven",
+    "global": [
+      "Large black corvid with heavy head and body",
+      "Broad wings"
+    ],
+    "local": [
+      "Thick curved bill with pale tip",
+      "White patch on nape"
+    ],
+    "variation": [
+      "White nape patch may be hidden by posture",
+      "Throat feathers can appear shaggy"
+    ]
+  },
+  {
+    "class_name": "American Redstart",
+    "global": [
+      "Small slender warbler with long tail",
+      "Adult male black with orange side patches"
+    ],
+    "local": [
+      "Bright patches on wings and tail",
+      "Thin pointed bill"
+    ],
+    "variation": [
+      "Females and immature males gray-olive with yellow patches",
+      "Tail often fanned revealing colors"
+    ]
+  },
+  {
+    "class_name": "Geococcyx",
+    "global": [
+      "Long-legged terrestrial bird with elongated body",
+      "Streaked brown upperparts and long tail"
+    ],
+    "local": [
+      "Long straight bill",
+      "Raised crown crest"
+    ],
+    "variation": [
+      "Crest erect or flattened",
+      "Bare colored skin near eye may be visible"
+    ]
+  },
+  {
+    "class_name": "Loggerhead Shrike",
+    "global": [
+      "Medium gray-and-white bird",
+      "Broad head and compact body"
+    ],
+    "local": [
+      "Black mask extending through eyes",
+      "Short hooked bill"
+    ],
+    "variation": [
+      "White wing patches visible in flight",
+      "Young birds may show faint barring"
+    ]
+  },
+  {
+    "class_name": "Great Grey Shrike",
+    "global": [
+      "Medium pale gray songbird",
+      "White underside and long dark tail"
+    ],
+    "local": [
+      "Dark eye mask",
+      "Strong hooked bill"
+    ],
+    "variation": [
+      "White wing patches exposed in flight",
+      "Young birds may show barred underparts"
+    ]
+  },
+  {
+    "class_name": "Baird Sparrow",
+    "global": [
+      "Small buff-brown grassland bird",
+      "Streaked back and pale underparts"
+    ],
+    "local": [
+      "Warm buff face with dark crown stripes",
+      "Fine dark breast streaks"
+    ],
+    "variation": [
+      "Breast streaks vary in density",
+      "Buff tones change with wear"
+    ]
+  },
+  {
+    "class_name": "Black throated Sparrow",
+    "global": [
+      "Small gray desert sparrow",
+      "Pale belly contrasting dark throat"
+    ],
+    "local": [
+      "Black triangular throat patch in adults",
+      "White eyebrow and cheek stripe"
+    ],
+    "variation": [
+      "Juveniles lack full black throat",
+      "Tail edges more visible when spread"
+    ]
+  },
+  {
+    "class_name": "Brewer Sparrow",
+    "global": [
+      "Small slender gray-brown sparrow",
+      "Subtly streaked upperparts and pale belly"
+    ],
+    "local": [
+      "Fine eye ring",
+      "Small conical bill and streaked crown"
+    ],
+    "variation": [
+      "Fresh plumage may appear browner",
+      "Crown streaking varies in contrast"
+    ]
+  },
+  {
+    "class_name": "Chipping Sparrow",
+    "global": [
+      "Small slender sparrow",
+      "Gray underside and streaked brown back"
+    ],
+    "local": [
+      "Rust-red crown in breeding adults",
+      "Black eye line and pale eyebrow"
+    ],
+    "variation": [
+      "Nonbreeding crown streaked and duller",
+      "Juveniles have streaked breast"
+    ]
+  },
+  {
+    "class_name": "Clay colored Sparrow",
+    "global": [
+      "Small pale brown sparrow",
+      "Clean grayish underparts and buff face"
+    ],
+    "local": [
+      "Strong pale eyebrow and dark cheek border",
+      "Gray nape and small bill"
+    ],
+    "variation": [
+      "Fresh plumage warmer buff",
+      "Head stripes vary in contrast"
+    ]
+  },
+  {
+    "class_name": "House Sparrow",
+    "global": [
+      "Small stocky brown-gray songbird",
+      "Short tail and thick body"
+    ],
+    "local": [
+      "Male dark bib and gray crown",
+      "Short thick conical bill"
+    ],
+    "variation": [
+      "Females plain brown with pale eyebrow",
+      "Male bib size varies with season and age"
+    ]
+  },
+  {
+    "class_name": "Field Sparrow",
+    "global": [
+      "Small slender brown sparrow",
+      "Pale gray face and buff-toned underparts"
+    ],
+    "local": [
+      "Pink bill and pale eye ring",
+      "Rusty crown"
+    ],
+    "variation": [
+      "Crown and back coloration vary with wear",
+      "Young birds may have streaked breast"
+    ]
+  },
+  {
+    "class_name": "Fox Sparrow",
+    "global": [
+      "Large stocky sparrow",
+      "Reddish or gray-brown plumage with heavy breast markings"
+    ],
+    "local": [
+      "Large conical bill",
+      "Bold spots on chest and flanks"
+    ],
+    "variation": [
+      "Red and gray geographic plumage forms",
+      "Streak density varies by form"
+    ]
+  },
+  {
+    "class_name": "Grasshopper Sparrow",
+    "global": [
+      "Small flat-headed grassland sparrow",
+      "Buff chest and streaked upperparts"
+    ],
+    "local": [
+      "Short tail and thick pale bill",
+      "Yellowish mark in front of eye"
+    ],
+    "variation": [
+      "Juveniles more streaked below",
+      "Yellow facial mark varies in visibility"
+    ]
+  },
+  {
+    "class_name": "Harris Sparrow",
+    "global": [
+      "Large robust sparrow",
+      "Brown-streaked upperparts and pale belly"
+    ],
+    "local": [
+      "Pinkish bill",
+      "Black face and throat in breeding adults"
+    ],
+    "variation": [
+      "Nonbreeding adults have less extensive black",
+      "Young birds show patterned brown face"
+    ]
+  },
+  {
+    "class_name": "Henslow Sparrow",
+    "global": [
+      "Small compact grassland bird",
+      "Warm streaked back and short tail"
+    ],
+    "local": [
+      "Olive-toned large head",
+      "Fine dark breast streaks"
+    ],
+    "variation": [
+      "Olive head color varies with feather wear",
+      "Tail often held low"
+    ]
+  },
+  {
+    "class_name": "Le Conte Sparrow",
+    "global": [
+      "Small short-tailed sparrow",
+      "Buff-orange face and pale streaked sides"
+    ],
+    "local": [
+      "Fine gray cheek patch",
+      "Pale central crown stripe"
+    ],
+    "variation": [
+      "Fresh plumage richer buff",
+      "Face pattern less distinct when feathers worn"
+    ]
+  },
+  {
+    "class_name": "Lincoln Sparrow",
+    "global": [
+      "Small finely streaked brown sparrow",
+      "Buff-toned breast and pale belly"
+    ],
+    "local": [
+      "Narrow crisp breast streaks",
+      "Gray face and rusty crown stripes"
+    ],
+    "variation": [
+      "Crest feathers can rise slightly",
+      "Buff breast wash varies in strength"
+    ]
+  },
+  {
+    "class_name": "Nelson Sharp tailed Sparrow",
+    "global": [
+      "Small compact sparrow",
+      "Warm buff-orange face and streaked back"
+    ],
+    "local": [
+      "Gray cheek surrounded by orange facial markings",
+      "Short pointed tail feathers"
+    ],
+    "variation": [
+      "Orange and streaking vary among geographic forms",
+      "Tail shape clearer when spread"
+    ]
+  },
+  {
+    "class_name": "Savannah Sparrow",
+    "global": [
+      "Small streaked brown sparrow",
+      "White underparts with dark breast streaks"
+    ],
+    "local": [
+      "Yellowish mark near front of eyebrow in many forms",
+      "Short notched tail"
+    ],
+    "variation": [
+      "Color and streaking vary geographically",
+      "Yellow eyebrow may be faint"
+    ]
+  },
+  {
+    "class_name": "Seaside Sparrow",
+    "global": [
+      "Medium stocky sparrow",
+      "Dark gray-brown or olive-toned plumage"
+    ],
+    "local": [
+      "Long heavy conical bill",
+      "Yellow mark near eye"
+    ],
+    "variation": [
+      "Plumage darkness differs geographically",
+      "Breast streaks vary in visibility"
+    ]
+  },
+  {
+    "class_name": "Song Sparrow",
+    "global": [
+      "Medium brown streaked sparrow",
+      "Pale breast with bold dark streaks"
+    ],
+    "local": [
+      "Central breast spot often formed by converging streaks",
+      "Rounded tail and patterned face"
+    ],
+    "variation": [
+      "Reddish and gray-brown geographic forms",
+      "Streak density varies"
+    ]
+  },
+  {
+    "class_name": "Tree Sparrow",
+    "global": [
+      "Small gray-brown sparrow",
+      "Rusty crown and plain pale breast"
+    ],
+    "local": [
+      "Dark central chest spot",
+      "Two-toned bill"
+    ],
+    "variation": [
+      "Chest spot may be subtle",
+      "Rusty crown intensity varies"
+    ]
+  },
+  {
+    "class_name": "Vesper Sparrow",
+    "global": [
+      "Medium brown ground sparrow",
+      "Streaked upperparts and pale belly"
+    ],
+    "local": [
+      "White eye ring",
+      "White outer tail feathers"
+    ],
+    "variation": [
+      "Rusty shoulder patch often concealed",
+      "Outer tail feathers exposed in flight"
+    ]
+  },
+  {
+    "class_name": "White crowned Sparrow",
+    "global": [
+      "Large gray-brown sparrow",
+      "Plain gray breast and streaked back"
+    ],
+    "local": [
+      "Bold black-and-white crown stripes in adults",
+      "Pale conical bill"
+    ],
+    "variation": [
+      "Young birds have brown-and-tan crown stripes",
+      "Bill shade varies by form"
+    ]
+  },
+  {
+    "class_name": "White throated Sparrow",
+    "global": [
+      "Medium brown-backed sparrow",
+      "Grayish breast and patterned head"
+    ],
+    "local": [
+      "White throat patch",
+      "Yellow lores and striped crown"
+    ],
+    "variation": [
+      "White-striped and tan-striped forms",
+      "Throat contrast varies with feather position"
+    ]
+  },
+  {
+    "class_name": "Cape Glossy Starling",
+    "global": [
+      "Medium glossy blue-green bird",
+      "Compact elongated silhouette"
+    ],
+    "local": [
+      "Bright yellow-orange eye",
+      "Dark pointed bill"
+    ],
+    "variation": [
+      "Iridescent blue-green tones shift with angle",
+      "Young birds less glossy"
+    ]
+  },
+  {
+    "class_name": "Bank Swallow",
+    "global": [
+      "Small slender brown swallow",
+      "White belly and dark chest band"
+    ],
+    "local": [
+      "Short forked tail",
+      "Small broad-based bill"
+    ],
+    "variation": [
+      "Chest band more or less sharply defined",
+      "Long narrow wings obvious in flight"
+    ]
+  },
+  {
+    "class_name": "Barn Swallow",
+    "global": [
+      "Slender aerial bird with deeply forked tail",
+      "Glossy blue upperparts and pale to rusty underparts"
+    ],
+    "local": [
+      "Rust-colored forehead and throat",
+      "Long outer tail streamers"
+    ],
+    "variation": [
+      "Juveniles have shorter streamers",
+      "Underpart color varies geographically"
+    ]
+  },
+  {
+    "class_name": "Cliff Swallow",
+    "global": [
+      "Compact swallow with squared tail",
+      "Dark blue back and pale rump"
+    ],
+    "local": [
+      "Pale forehead patch",
+      "Chestnut throat and dark collar"
+    ],
+    "variation": [
+      "Young birds duller and less sharply patterned",
+      "Rump patch visible in flight"
+    ]
+  },
+  {
+    "class_name": "Tree Swallow",
+    "global": [
+      "Slender swallow with blue-green upperparts",
+      "Clean white underparts"
+    ],
+    "local": [
+      "Short slightly forked tail",
+      "Dark pointed wings"
+    ],
+    "variation": [
+      "Young birds brown above",
+      "Some females have brown mixed with blue-green"
+    ]
+  },
+  {
+    "class_name": "Scarlet Tanager",
+    "global": [
+      "Medium compact songbird",
+      "Breeding male brilliant red with black wings"
+    ],
+    "local": [
+      "Short sturdy bill",
+      "Dark wing and tail feathers"
+    ],
+    "variation": [
+      "Females olive-yellow",
+      "Nonbreeding males yellow-green with dark wings"
+    ]
+  },
+  {
+    "class_name": "Summer Tanager",
+    "global": [
+      "Medium robust songbird",
+      "Adult male largely red"
+    ],
+    "local": [
+      "Thick pale bill",
+      "Relatively plain wings without strong bars"
+    ],
+    "variation": [
+      "Females yellow to olive-yellow",
+      "Immature males patchy yellow and red"
+    ]
+  },
+  {
+    "class_name": "Artic Tern",
+    "global": [
+      "Slender pale seabird with long pointed wings",
+      "Deep forked tail in breeding adults"
+    ],
+    "local": [
+      "Black cap",
+      "Red bill and short red legs in breeding condition"
+    ],
+    "variation": [
+      "Nonbreeding forehead white and bill dark",
+      "Juveniles show patterned upperparts"
+    ]
+  },
+  {
+    "class_name": "Black Tern",
+    "global": [
+      "Small graceful dark tern in breeding plumage",
+      "Long pointed wings and short forked tail"
+    ],
+    "local": [
+      "Black head and underparts in breeding adults",
+      "Slender dark bill"
+    ],
+    "variation": [
+      "Nonbreeding body becomes mostly white with dark head markings",
+      "Young birds mottled brown-gray"
+    ]
+  },
+  {
+    "class_name": "Caspian Tern",
+    "global": [
+      "Large heavy-bodied white tern",
+      "Broad pointed wings"
+    ],
+    "local": [
+      "Large thick red-orange bill",
+      "Black cap in breeding adults"
+    ],
+    "variation": [
+      "Winter cap streaked or reduced",
+      "Juveniles show patterned back feathers"
+    ]
+  },
+  {
+    "class_name": "Common Tern",
+    "global": [
+      "Medium slender gray-white tern",
+      "Long pointed wings and forked tail"
+    ],
+    "local": [
+      "Black cap",
+      "Red-orange bill often with dark tip in breeding adults"
+    ],
+    "variation": [
+      "Nonbreeding forehead white and bill darker",
+      "Juveniles show brownish back markings"
+    ]
+  },
+  {
+    "class_name": "Elegant Tern",
+    "global": [
+      "Slender white tern with shaggy crest",
+      "Long narrow wings"
+    ],
+    "local": [
+      "Long thin orange bill",
+      "Black crown and elongated crest feathers"
+    ],
+    "variation": [
+      "Nonbreeding forehead becomes white",
+      "Crest raised or flattened"
+    ]
+  },
+  {
+    "class_name": "Forsters Tern",
+    "global": [
+      "Medium pale tern with long forked tail",
+      "White underparts and gray upperparts"
+    ],
+    "local": [
+      "Black cap in breeding adults",
+      "Orange bill with dark tip in breeding condition"
+    ],
+    "variation": [
+      "Nonbreeding adults have isolated dark eye patch",
+      "Juveniles may show buff upperparts"
+    ]
+  },
+  {
+    "class_name": "Least Tern",
+    "global": [
+      "Very small slender tern",
+      "Pale gray wings and white underparts"
+    ],
+    "local": [
+      "Yellow bill with dark tip in breeding adults",
+      "White forehead within black cap"
+    ],
+    "variation": [
+      "Nonbreeding bill darker",
+      "Juveniles show patterned gray-brown upperparts"
+    ]
+  },
+  {
+    "class_name": "Green tailed Towhee",
+    "global": [
+      "Large long-tailed sparrow-like bird",
+      "Olive-green upperparts and gray breast"
+    ],
+    "local": [
+      "Rust-colored crown",
+      "White throat bordered by darker facial markings"
+    ],
+    "variation": [
+      "Crown can be raised",
+      "Young birds may show streakier plumage"
+    ]
+  },
+  {
+    "class_name": "Brown Thrasher",
+    "global": [
+      "Slender rusty-brown songbird",
+      "Long tail and heavily streaked pale breast"
+    ],
+    "local": [
+      "Yellow eye and long slightly curved bill",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Tail raised or lowered",
+      "Juveniles may have duller eyes"
+    ]
+  },
+  {
+    "class_name": "Sage Thrasher",
+    "global": [
+      "Medium gray-brown songbird",
+      "Pale streaked underparts and relatively short tail"
+    ],
+    "local": [
+      "Yellowish eye",
+      "Thin slightly curved bill and pale wing bars"
+    ],
+    "variation": [
+      "Fresh plumage has stronger pale feather edges",
+      "Breast streaks vary in contrast"
+    ]
+  },
+  {
+    "class_name": "Black capped Vireo",
+    "global": [
+      "Small compact songbird",
+      "Olive back with pale underparts"
+    ],
+    "local": [
+      "Black head and bold white spectacles in adult male",
+      "Short hooked-tipped bill"
+    ],
+    "variation": [
+      "Females have grayer head",
+      "Young birds less contrasting around eyes"
+    ]
+  },
+  {
+    "class_name": "Blue headed Vireo",
+    "global": [
+      "Small green-backed songbird",
+      "Blue-gray head and pale yellowish sides"
+    ],
+    "local": [
+      "Bold white spectacles",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Head color varies with illumination",
+      "Wing bars may be more buff when fresh"
+    ]
+  },
+  {
+    "class_name": "Philadelphia Vireo",
+    "global": [
+      "Small compact olive-gray songbird",
+      "Yellowish throat and underparts"
+    ],
+    "local": [
+      "Dark line through eye",
+      "Short thickish bill"
+    ],
+    "variation": [
+      "Yellow intensity varies with season",
+      "Head may appear grayer in worn plumage"
+    ]
+  },
+  {
+    "class_name": "Red eyed Vireo",
+    "global": [
+      "Medium olive-backed songbird",
+      "White underparts and gray cap"
+    ],
+    "local": [
+      "White eyebrow bordered by dark lines",
+      "Red iris in adults"
+    ],
+    "variation": [
+      "Young birds have browner iris",
+      "Head stripe contrast varies"
+    ]
+  },
+  {
+    "class_name": "Warbling Vireo",
+    "global": [
+      "Small plain olive-gray songbird",
+      "Pale underside and softly patterned head"
+    ],
+    "local": [
+      "Subtle pale eyebrow",
+      "Short hooked-tipped bill"
+    ],
+    "variation": [
+      "Underparts may show yellowish wash",
+      "Plumage dullness varies with wear"
+    ]
+  },
+  {
+    "class_name": "White eyed Vireo",
+    "global": [
+      "Small olive-green songbird",
+      "Pale chest with yellow flanks"
+    ],
+    "local": [
+      "White iris in adults",
+      "Yellow spectacles and two wing bars"
+    ],
+    "variation": [
+      "Young birds have darker eyes",
+      "Yellow markings vary in intensity"
+    ]
+  },
+  {
+    "class_name": "Yellow throated Vireo",
+    "global": [
+      "Small robust olive-backed songbird",
+      "Bright yellow throat and chest"
+    ],
+    "local": [
+      "Yellow spectacles around eyes",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Yellow color may be duller in young birds",
+      "Wing bars show different contrast with wear"
+    ]
+  },
+  {
+    "class_name": "Bay breasted Warbler",
+    "global": [
+      "Small compact warbler",
+      "Breeding male chestnut throat and sides with pale belly"
+    ],
+    "local": [
+      "Dark face and chestnut crown in breeding male",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Fall birds greener with subdued chestnut",
+      "Females less strongly patterned"
+    ]
+  },
+  {
+    "class_name": "Black and white Warbler",
+    "global": [
+      "Small slender bird with bold black-white streaks",
+      "Striped body and head"
+    ],
+    "local": [
+      "Black-and-white crown stripes",
+      "Thin slightly curved bill"
+    ],
+    "variation": [
+      "Females paler with less black on face",
+      "Young birds have softer markings"
+    ]
+  },
+  {
+    "class_name": "Black throated Blue Warbler",
+    "global": [
+      "Small songbird",
+      "Adult male dark blue back black face and white belly"
+    ],
+    "local": [
+      "Small white wing patch",
+      "Black throat in adult male"
+    ],
+    "variation": [
+      "Females olive-brown with pale eyebrow",
+      "White wing patch may be small or faint"
+    ]
+  },
+  {
+    "class_name": "Blue winged Warbler",
+    "global": [
+      "Small bright yellow songbird",
+      "Olive back and blue-gray wings"
+    ],
+    "local": [
+      "Thin black eye line",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Females often duller yellow",
+      "Young birds have greener upperparts"
+    ]
+  },
+  {
+    "class_name": "Canada Warbler",
+    "global": [
+      "Small gray-backed yellow-bellied warbler",
+      "Contrasting chest markings"
+    ],
+    "local": [
+      "Dark necklace-like breast streaks",
+      "Bold pale eye ring"
+    ],
+    "variation": [
+      "Female necklace less strongly marked",
+      "Immature birds duller with reduced markings"
+    ]
+  },
+  {
+    "class_name": "Cape May Warbler",
+    "global": [
+      "Small pointed-billed songbird",
+      "Breeding male yellow with dark breast streaks"
+    ],
+    "local": [
+      "Chestnut cheek patch in breeding male",
+      "White wing patch"
+    ],
+    "variation": [
+      "Females and fall birds duller with less distinct cheek patch",
+      "Wing markings vary with age"
+    ]
+  },
+  {
+    "class_name": "Cerulean Warbler",
+    "global": [
+      "Small compact warbler",
+      "Adult male sky-blue above and white below"
+    ],
+    "local": [
+      "Dark narrow breast band in male",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Females blue-green above with pale eyebrow",
+      "Young birds often greener"
+    ]
+  },
+  {
+    "class_name": "Chestnut sided Warbler",
+    "global": [
+      "Small warbler with pale underparts",
+      "Breeding adults yellow crown and chestnut sides"
+    ],
+    "local": [
+      "Dark facial markings in breeding male",
+      "Two pale wing bars"
+    ],
+    "variation": [
+      "Fall plumage lime-green above with reduced chestnut",
+      "Females less strongly marked"
+    ]
+  },
+  {
+    "class_name": "Golden winged Warbler",
+    "global": [
+      "Small gray-and-white songbird",
+      "Bright yellow crown and wing patches"
+    ],
+    "local": [
+      "Dark throat and cheek patch in male",
+      "White facial stripes"
+    ],
+    "variation": [
+      "Females have gray rather than black throat",
+      "Yellow patch intensity varies"
+    ]
+  },
+  {
+    "class_name": "Hooded Warbler",
+    "global": [
+      "Small yellow and olive-green songbird",
+      "Adult male has black hood framing yellow face"
+    ],
+    "local": [
+      "Black throat and crown in male",
+      "White outer tail feathers"
+    ],
+    "variation": [
+      "Females show variable dark hood",
+      "Young birds may lack strong hood pattern"
+    ]
+  },
+  {
+    "class_name": "Kentucky Warbler",
+    "global": [
+      "Small olive-backed yellow-bellied bird",
+      "Bold dark facial pattern in adults"
+    ],
+    "local": [
+      "Black sideburn-like markings",
+      "Yellow eyebrow extending around eye"
+    ],
+    "variation": [
+      "Females and young birds may have reduced black markings",
+      "Yellow tones vary with wear"
+    ]
+  },
+  {
+    "class_name": "Magnolia Warbler",
+    "global": [
+      "Small yellow-bellied warbler",
+      "Breeding male gray head and dark-streaked yellow chest"
+    ],
+    "local": [
+      "White wing markings",
+      "Broad white tail band visible underneath"
+    ],
+    "variation": [
+      "Fall birds lack strong black facial pattern",
+      "Females less heavily marked"
+    ]
+  },
+  {
+    "class_name": "Mourning Warbler",
+    "global": [
+      "Small olive-green and yellow songbird",
+      "Gray hood in adult male"
+    ],
+    "local": [
+      "Dark chest patch in breeding male",
+      "Thin pointed bill"
+    ],
+    "variation": [
+      "Females grayer-brown on head with reduced chest patch",
+      "Young birds may show faint eye ring"
+    ]
+  },
+  {
+    "class_name": "Myrtle Warbler",
+    "global": [
+      "Small gray-brown streaked songbird",
+      "Yellow rump and yellow side patches"
+    ],
+    "local": [
+      "White throat",
+      "Yellow crown patch and pale wing bars"
+    ],
+    "variation": [
+      "Breeding males gray with dark streaking",
+      "Winter birds browner with subdued markings"
+    ]
+  },
+  {
+    "class_name": "Nashville Warbler",
+    "global": [
+      "Small olive-backed yellow-bellied bird",
+      "Gray head and compact body"
+    ],
+    "local": [
+      "Bold white eye ring",
+      "Small rusty crown patch often hidden"
+    ],
+    "variation": [
+      "Females and young birds duller gray-green",
+      "Crown patch often not visible"
+    ]
+  },
+  {
+    "class_name": "Orange crowned Warbler",
+    "global": [
+      "Small plain olive-green songbird",
+      "Yellowish underparts with subdued streaking"
+    ],
+    "local": [
+      "Faint broken eye ring",
+      "Small orange crown patch often concealed"
+    ],
+    "variation": [
+      "Gray-headed and greener geographic forms",
+      "Orange crown rarely exposed"
+    ]
+  },
+  {
+    "class_name": "Palm Warbler",
+    "global": [
+      "Small brown-olive songbird",
+      "Yellow undertail and streaked breast"
+    ],
+    "local": [
+      "Rusty crown in breeding adults",
+      "Pale eyebrow"
+    ],
+    "variation": [
+      "Eastern forms yellower below than western forms",
+      "Winter crown duller"
+    ]
+  },
+  {
+    "class_name": "Pine Warbler",
+    "global": [
+      "Small olive-yellow songbird",
+      "Pale belly and grayish wings"
+    ],
+    "local": [
+      "Two pale wing bars",
+      "Sturdy pointed bill"
+    ],
+    "variation": [
+      "Adult males brighter yellow",
+      "Females and young birds dull olive-brown"
+    ]
+  },
+  {
+    "class_name": "Prairie Warbler",
+    "global": [
+      "Small yellow-bellied olive-backed bird",
+      "Dark flank streaks"
+    ],
+    "local": [
+      "Dark curved cheek marking in adult males",
+      "Rust-colored back spots in some adults"
+    ],
+    "variation": [
+      "Females and young birds have reduced facial contrast",
+      "Back spots vary with age"
+    ]
+  },
+  {
+    "class_name": "Prothonotary Warbler",
+    "global": [
+      "Small bright golden-yellow songbird",
+      "Blue-gray wings and olive back"
+    ],
+    "local": [
+      "Plain yellow head with dark eye",
+      "Thin pointed bill"
+    ],
+    "variation": [
+      "Females paler yellow-green",
+      "Young birds show subdued golden coloration"
+    ]
+  },
+  {
+    "class_name": "Swainson Warbler",
+    "global": [
+      "Small plain brown-backed songbird",
+      "Pale buff underparts and rusty crown"
+    ],
+    "local": [
+      "Long pale eyebrow",
+      "Relatively long pointed bill"
+    ],
+    "variation": [
+      "Rusty crown varies with wear",
+      "Head stripe contrast changes with viewing angle"
+    ]
+  },
+  {
+    "class_name": "Tennessee Warbler",
+    "global": [
+      "Small slender olive-backed songbird",
+      "Pale underparts and grayish head"
+    ],
+    "local": [
+      "Thin pointed bill",
+      "Pale eyebrow above dark eye line"
+    ],
+    "variation": [
+      "Fall birds brighter green-yellow",
+      "Breeding adult males grayer on head"
+    ]
+  },
+  {
+    "class_name": "Wilson Warbler",
+    "global": [
+      "Small yellow-bellied olive-backed bird",
+      "Rounded compact head"
+    ],
+    "local": [
+      "Black crown cap in adult male",
+      "Small thin bill"
+    ],
+    "variation": [
+      "Females may have reduced or absent black cap",
+      "Yellow intensity varies geographically"
+    ]
+  },
+  {
+    "class_name": "Worm eating Warbler",
+    "global": [
+      "Small olive-brown songbird",
+      "Buff head and underparts"
+    ],
+    "local": [
+      "Bold dark crown stripes",
+      "Long pointed bill"
+    ],
+    "variation": [
+      "Crown stripes differ in contrast with age",
+      "Buff tones vary with feather wear"
+    ]
+  },
+  {
+    "class_name": "Yellow Warbler",
+    "global": [
+      "Small largely yellow songbird",
+      "Olive-yellow upperparts and bright belly"
+    ],
+    "local": [
+      "Thin pointed bill",
+      "Rust-colored breast streaks in many adult males"
+    ],
+    "variation": [
+      "Females often have fewer breast streaks",
+      "Young birds more olive and pale yellow"
+    ]
+  },
+  {
+    "class_name": "Northern Waterthrush",
+    "global": [
+      "Small brown-backed ground warbler",
+      "Pale heavily streaked underparts"
+    ],
+    "local": [
+      "Pale eyebrow often buff-toned",
+      "Streaking extending onto throat"
+    ],
+    "variation": [
+      "Underside ranges from whitish to yellowish",
+      "Tail angle varies with posture"
+    ]
+  },
+  {
+    "class_name": "Louisiana Waterthrush",
+    "global": [
+      "Small brown-backed ground warbler",
+      "Whitish underparts with dark streaks"
+    ],
+    "local": [
+      "Broad white eyebrow",
+      "Relatively large bill and pinkish legs"
+    ],
+    "variation": [
+      "Throat usually less streaked than breast",
+      "Buff flank wash varies in strength"
+    ]
+  },
+  {
+    "class_name": "Bohemian Waxwing",
+    "global": [
+      "Medium crested gray-brown bird",
+      "Silky plumage and compact body"
+    ],
+    "local": [
+      "Black facial mask",
+      "Yellow tail tip and colored wing markings"
+    ],
+    "variation": [
+      "Young birds less strongly patterned",
+      "Red wax-like wing tips vary with age"
+    ]
+  },
+  {
+    "class_name": "Cedar Waxwing",
+    "global": [
+      "Medium crested silky brown-gray bird",
+      "Pale yellow belly and smooth plumage"
+    ],
+    "local": [
+      "Black facial mask",
+      "Yellow tail tip and red wax-like wing tips in some adults"
+    ],
+    "variation": [
+      "Juveniles streaked below",
+      "Red wing tips vary in number or may be absent"
+    ]
+  },
+  {
+    "class_name": "American Three toed Woodpecker",
+    "global": [
+      "Medium black-and-white woodpecker",
+      "Dark upperparts with pale back markings"
+    ],
+    "local": [
+      "Three-toed feet",
+      "Yellow crown patch in adult male"
+    ],
+    "variation": [
+      "Females lack yellow crown patch",
+      "Back barring varies geographically"
+    ]
+  },
+  {
+    "class_name": "Pileated Woodpecker",
+    "global": [
+      "Large black woodpecker with prominent red crest",
+      "Long neck and elongated body"
+    ],
+    "local": [
+      "Bold white facial and neck stripes",
+      "Long chisel-like bill"
+    ],
+    "variation": [
+      "Male has red moustache stripe",
+      "Female moustache stripe black"
+    ]
+  },
+  {
+    "class_name": "Red bellied Woodpecker",
+    "global": [
+      "Medium woodpecker with barred black-white back",
+      "Pale grayish underparts"
+    ],
+    "local": [
+      "Red nape and crown in male",
+      "Long pointed bill"
+    ],
+    "variation": [
+      "Female red restricted mainly to nape",
+      "Red belly wash often difficult to see"
+    ]
+  },
+  {
+    "class_name": "Red cockaded Woodpecker",
+    "global": [
+      "Small black-and-white woodpecker",
+      "Barred back and pale underparts"
+    ],
+    "local": [
+      "Large white cheek patch",
+      "Tiny red cockade in male often concealed"
+    ],
+    "variation": [
+      "Females lack red cockade",
+      "Young birds may show red crown feathers"
+    ]
+  },
+  {
+    "class_name": "Red headed Woodpecker",
+    "global": [
+      "Medium boldly patterned woodpecker",
+      "Adult red head white body and black back"
+    ],
+    "local": [
+      "Large white wing panels",
+      "Straight pointed bill"
+    ],
+    "variation": [
+      "Juvenile head brown-gray rather than red",
+      "White wing panels exposed in flight"
+    ]
+  },
+  {
+    "class_name": "Downy Woodpecker",
+    "global": [
+      "Small black-and-white woodpecker",
+      "White central back patch and pale belly"
+    ],
+    "local": [
+      "Short pointed bill",
+      "Black-and-white face stripes"
+    ],
+    "variation": [
+      "Adult male red patch at back of head",
+      "Female lacks red nape patch"
+    ]
+  },
+  {
+    "class_name": "Bewick Wren",
+    "global": [
+      "Small slender brown wren",
+      "Long tail and pale underparts"
+    ],
+    "local": [
+      "Bold white eyebrow",
+      "Thin slightly curved bill"
+    ],
+    "variation": [
+      "Tail cocked or lowered",
+      "Brown tones vary geographically"
+    ]
+  },
+  {
+    "class_name": "Cactus Wren",
+    "global": [
+      "Large robust brown wren",
+      "Boldly patterned back and spotted underparts"
+    ],
+    "local": [
+      "Prominent pale eyebrow",
+      "Long slightly curved bill"
+    ],
+    "variation": [
+      "Tail barring visible when spread",
+      "Spotting varies with age"
+    ]
+  },
+  {
+    "class_name": "Carolina Wren",
+    "global": [
+      "Small rounded rusty-brown wren",
+      "Warm buff underparts and short wings"
+    ],
+    "local": [
+      "Bold white eyebrow",
+      "Long curved bill and barred tail"
+    ],
+    "variation": [
+      "Tail often raised",
+      "Rusty tones change with light and feather wear"
+    ]
+  },
+  {
+    "class_name": "House Wren",
+    "global": [
+      "Small plain brown songbird",
+      "Compact body and short rounded wings"
+    ],
+    "local": [
+      "Fine barring on wings and tail",
+      "Thin slightly curved bill"
+    ],
+    "variation": [
+      "Tail cocked or lowered",
+      "Brown shades vary geographically"
+    ]
+  },
+  {
+    "class_name": "Marsh Wren",
+    "global": [
+      "Small brown wren with patterned back",
+      "Pale underparts and short rounded wings"
+    ],
+    "local": [
+      "White eyebrow",
+      "Dark back with pale streaks"
+    ],
+    "variation": [
+      "Tail often held upright",
+      "Back streaks vary among forms"
+    ]
+  },
+  {
+    "class_name": "Rock Wren",
+    "global": [
+      "Small gray-brown wren",
+      "Pale breast with fine speckling"
+    ],
+    "local": [
+      "Long slightly curved bill",
+      "Buff undertail with dark barring"
+    ],
+    "variation": [
+      "Tail tips visible when fanned",
+      "Gray-brown coloration varies with wear"
+    ]
+  },
+  {
+    "class_name": "Winter Wren",
+    "global": [
+      "Tiny rounded dark brown wren",
+      "Very short tail and compact body"
+    ],
+    "local": [
+      "Fine dark barring on wings and flanks",
+      "Short pointed bill"
+    ],
+    "variation": [
+      "Tail cocked steeply or lowered",
+      "Plumage varies from dark to warmer brown"
+    ]
+  },
+  {
+    "class_name": "Common Yellowthroat",
+    "global": [
+      "Small olive-backed yellow-throated warbler",
+      "Compact rounded body"
+    ],
+    "local": [
+      "Bold black facial mask in adult male",
+      "Pale border above mask"
+    ],
+    "variation": [
+      "Females lack black mask",
+      "Young males may show incomplete mask"
+    ]
+  }
+]
