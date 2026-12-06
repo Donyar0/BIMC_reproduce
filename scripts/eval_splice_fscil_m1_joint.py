@@ -194,7 +194,7 @@ def run(dataset,args):
         # Scale unit sparse query to its original J0 reconstruction norm.
         scale=raw_r.norm(dim=1,keepdim=True)
         qres[tag]=strict_unit(q[tag]*scale+.5*r)
-        qres[tag+'_K']=strict_unit(q[tag+'_K]*scale+.5*r)
+        qres[tag+'_K']=strict_unit(q[tag+'_K']*scale+.5*r)
         M=l1_codes(A)
         Qmass[tag]=np.stack([np.asarray(M[y==c].mean(0)).ravel() for c in range(C)])
         del A,M,f
