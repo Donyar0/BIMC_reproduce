@@ -1,0 +1,1502 @@
+[
+  {
+    "class_name": "apple",
+    "global": [
+      "Rounded fruit with smooth skin",
+      "Compact red green or yellow form"
+    ],
+    "local": [
+      "Short stem in a shallow depression",
+      "Small speckles on the skin"
+    ],
+    "variation": [
+      "Green and red skin varieties",
+      "Cut flesh pale with dark seeds"
+    ]
+  },
+  {
+    "class_name": "aquarium fish",
+    "global": [
+      "Small aquatic body with colorful scales",
+      "Streamlined or laterally compressed silhouette"
+    ],
+    "local": [
+      "Translucent fins along the body",
+      "Visible eyes and gill covers"
+    ],
+    "variation": [
+      "Long flowing fins in some varieties",
+      "Solid and multicolored scale patterns"
+    ]
+  },
+  {
+    "class_name": "baby",
+    "global": [
+      "Small human body with infant proportions",
+      "Rounded cheeks and relatively large head"
+    ],
+    "local": [
+      "Small hands with short fingers",
+      "Soft facial contours and small nose"
+    ],
+    "variation": [
+      "Sparse or fuller hair",
+      "Lying sitting or crawling poses"
+    ]
+  },
+  {
+    "class_name": "bear",
+    "global": [
+      "Heavy muscular four-legged body",
+      "Thick fur and broad shoulders"
+    ],
+    "local": [
+      "Rounded ears above the head",
+      "Large paws and elongated muzzle"
+    ],
+    "variation": [
+      "Brown black or pale coats",
+      "Standing upright or walking on four legs"
+    ]
+  },
+  {
+    "class_name": "beaver",
+    "global": [
+      "Stocky brown furred rodent",
+      "Broad low body profile"
+    ],
+    "local": [
+      "Wide flat scaly tail",
+      "Large orange incisors"
+    ],
+    "variation": [
+      "Wet sleek fur or dry fluffy coat",
+      "Tail extended or tucked behind body"
+    ]
+  },
+  {
+    "class_name": "bed",
+    "global": [
+      "Horizontal padded sleeping surface",
+      "Rectangular frame with mattress"
+    ],
+    "local": [
+      "Headboard at one end",
+      "Pillows and layered bedding"
+    ],
+    "variation": [
+      "Wooden or upholstered frames",
+      "Single and double widths"
+    ]
+  },
+  {
+    "class_name": "bee",
+    "global": [
+      "Compact hairy insect with striped abdomen",
+      "Small winged body"
+    ],
+    "local": [
+      "Transparent veined wings",
+      "Antennae and segmented legs"
+    ],
+    "variation": [
+      "Yellow and black or darker brown markings",
+      "Pollen visible on some hind legs"
+    ]
+  },
+  {
+    "class_name": "beetle",
+    "global": [
+      "Oval or elongated hard-bodied insect",
+      "Glossy or matte armored surface"
+    ],
+    "local": [
+      "Paired wing covers meeting along the back",
+      "Six jointed legs and antennae"
+    ],
+    "variation": [
+      "Metallic or dark shell colors",
+      "Wing covers open during flight"
+    ]
+  },
+  {
+    "class_name": "bicycle",
+    "global": [
+      "Two aligned wheels with lightweight frame",
+      "Narrow elongated side silhouette"
+    ],
+    "local": [
+      "Pedals connected to crank",
+      "Handlebars above front fork"
+    ],
+    "variation": [
+      "Step-through and diamond frames",
+      "Straight or curved handlebars"
+    ]
+  },
+  {
+    "class_name": "bottle",
+    "global": [
+      "Tall hollow container with narrow neck",
+      "Cylindrical or shaped body"
+    ],
+    "local": [
+      "Small opening with rim",
+      "Cap or stopper at the top"
+    ],
+    "variation": [
+      "Clear glass or opaque plastic",
+      "Round and rectangular bodies"
+    ]
+  },
+  {
+    "class_name": "bowl",
+    "global": [
+      "Open rounded vessel with concave interior",
+      "Wide rim above curved base"
+    ],
+    "local": [
+      "Circular lip around opening",
+      "Small flat or ring-shaped foot"
+    ],
+    "variation": [
+      "Shallow and deep forms",
+      "Glazed ceramic metal or plastic surfaces"
+    ]
+  },
+  {
+    "class_name": "boy",
+    "global": [
+      "Child-sized human figure",
+      "Youthful facial proportions"
+    ],
+    "local": [
+      "Small hands and developing facial features",
+      "Child-sized limbs"
+    ],
+    "variation": [
+      "Different ages and body builds",
+      "Standing sitting or active poses"
+    ]
+  },
+  {
+    "class_name": "bridge",
+    "global": [
+      "Long elevated structure spanning a gap",
+      "Horizontal deck supported above ground or water"
+    ],
+    "local": [
+      "Piers arches or suspension cables",
+      "Railings along deck edges"
+    ],
+    "variation": [
+      "Stone arch or steel truss construction",
+      "Single and multiple spans"
+    ]
+  },
+  {
+    "class_name": "bus",
+    "global": [
+      "Long boxy road vehicle",
+      "Tall passenger cabin with rows of windows"
+    ],
+    "local": [
+      "Large windshield and side mirrors",
+      "Multiple passenger doors or folding doors"
+    ],
+    "variation": [
+      "Single and double deck forms",
+      "Different exterior colors and lengths"
+    ]
+  },
+  {
+    "class_name": "butterfly",
+    "global": [
+      "Broad paired wings around slender body",
+      "Symmetrical colorful wing patterns"
+    ],
+    "local": [
+      "Clubbed antennae",
+      "Scales forming spots bands or patches"
+    ],
+    "variation": [
+      "Wings spread or folded upright",
+      "Different wing colors and shapes"
+    ]
+  },
+  {
+    "class_name": "camel",
+    "global": [
+      "Tall long-legged animal with arched neck",
+      "Large hump-backed body"
+    ],
+    "local": [
+      "Broad padded feet",
+      "Long eyelashes and elongated muzzle"
+    ],
+    "variation": [
+      "One or two back humps",
+      "Light or darker sandy coats"
+    ]
+  },
+  {
+    "class_name": "can",
+    "global": [
+      "Short cylindrical rigid container",
+      "Flat circular top and bottom"
+    ],
+    "local": [
+      "Rolled metal rim",
+      "Pull tab or sealed lid"
+    ],
+    "variation": [
+      "Printed or plain metal sides",
+      "Tall narrow or short wide forms"
+    ]
+  },
+  {
+    "class_name": "castle",
+    "global": [
+      "Massive fortified stone architecture",
+      "Clustered towers and high walls"
+    ],
+    "local": [
+      "Battlements along wall tops",
+      "Narrow windows and arched gateways"
+    ],
+    "variation": [
+      "Round or square towers",
+      "Intact or weathered stonework"
+    ]
+  },
+  {
+    "class_name": "caterpillar",
+    "global": [
+      "Long soft segmented larval body",
+      "Cylindrical or slightly flattened form"
+    ],
+    "local": [
+      "Repeated body segments with small legs",
+      "Prolegs along abdomen"
+    ],
+    "variation": [
+      "Smooth hairy or spiny surfaces",
+      "Green brown or brightly patterned bodies"
+    ]
+  },
+  {
+    "class_name": "cattle",
+    "global": [
+      "Large broad-bodied hoofed animal",
+      "Long torso supported by four legs"
+    ],
+    "local": [
+      "Wide muzzle and broad ears",
+      "Cloven hooves and optional horns"
+    ],
+    "variation": [
+      "Black white brown or spotted coats",
+      "Horned and hornless individuals"
+    ]
+  },
+  {
+    "class_name": "chair",
+    "global": [
+      "Individual upright seating structure",
+      "Seat raised on legs or pedestal"
+    ],
+    "local": [
+      "Backrest above seat",
+      "Optional armrests on either side"
+    ],
+    "variation": [
+      "Wood metal or upholstered construction",
+      "Folding and fixed designs"
+    ]
+  },
+  {
+    "class_name": "chimpanzee",
+    "global": [
+      "Dark-haired ape with long arms",
+      "Robust torso and forward-leaning stance"
+    ],
+    "local": [
+      "Bare face with prominent brow",
+      "Large hands with long fingers"
+    ],
+    "variation": [
+      "Younger individuals with lighter facial skin",
+      "Knuckle walking or upright sitting"
+    ]
+  },
+  {
+    "class_name": "clock",
+    "global": [
+      "Round or rectangular time-display object",
+      "Face with evenly arranged markings"
+    ],
+    "local": [
+      "Hands pivoting from central axis",
+      "Numerals or digital digits"
+    ],
+    "variation": [
+      "Analog and digital faces",
+      "Wall-mounted or freestanding housings"
+    ]
+  },
+  {
+    "class_name": "cloud",
+    "global": [
+      "Irregular soft-edged atmospheric mass",
+      "White or gray formations"
+    ],
+    "local": [
+      "Billowing rounded lobes",
+      "Wispy or layered edges"
+    ],
+    "variation": [
+      "Thin streaks or dense towering formations",
+      "Bright sunlit and dark shaded portions"
+    ]
+  },
+  {
+    "class_name": "cockroach",
+    "global": [
+      "Flattened oval brown insect",
+      "Long low body with glossy surface"
+    ],
+    "local": [
+      "Long threadlike antennae",
+      "Spiny legs and overlapping wing covers"
+    ],
+    "variation": [
+      "Winged and wingless stages",
+      "Light brown to dark reddish coloration"
+    ]
+  },
+  {
+    "class_name": "couch",
+    "global": [
+      "Wide padded seating furniture",
+      "Low horizontal body with backrest"
+    ],
+    "local": [
+      "Multiple seat cushions",
+      "Padded arms at the ends"
+    ],
+    "variation": [
+      "Sectional and straight forms",
+      "Fabric or leather upholstery"
+    ]
+  },
+  {
+    "class_name": "crab",
+    "global": [
+      "Wide compact crustacean body",
+      "Sideways-spreading jointed limbs"
+    ],
+    "local": [
+      "Pair of prominent pincers",
+      "Hard shell and stalked eyes"
+    ],
+    "variation": [
+      "Different claw sizes",
+      "Round or spiny shell forms"
+    ]
+  },
+  {
+    "class_name": "crocodile",
+    "global": [
+      "Long low reptilian body",
+      "Heavy armored tail and elongated head"
+    ],
+    "local": [
+      "Eyes and nostrils near top of snout",
+      "Rows of conical teeth and dorsal scutes"
+    ],
+    "variation": [
+      "Mouth open or closed",
+      "Juvenile banding or darker adult skin"
+    ]
+  },
+  {
+    "class_name": "cup",
+    "global": [
+      "Small open vessel for drinking",
+      "Rounded or tapered body"
+    ],
+    "local": [
+      "Handle on one side in many forms",
+      "Circular rim and hollow interior"
+    ],
+    "variation": [
+      "Handleless and handled forms",
+      "Ceramic glass or paper surfaces"
+    ]
+  },
+  {
+    "class_name": "dinosaur",
+    "global": [
+      "Large reptile-like reconstructed animal",
+      "Varied long-tailed or bulky silhouettes"
+    ],
+    "local": [
+      "Claws and scaly or feathered surfaces",
+      "Distinctive head and limb structures"
+    ],
+    "variation": [
+      "Bipedal and quadrupedal forms",
+      "Some species with horns or plates"
+    ]
+  },
+  {
+    "class_name": "dolphin",
+    "global": [
+      "Smooth streamlined aquatic mammal",
+      "Curved back and tapered body"
+    ],
+    "local": [
+      "Dorsal fin and horizontal tail flukes",
+      "Elongated snout in many species"
+    ],
+    "variation": [
+      "Gray or patterned coloration",
+      "Arched body above water or swimming profile"
+    ]
+  },
+  {
+    "class_name": "elephant",
+    "global": [
+      "Massive gray quadruped",
+      "Tall columnar legs and broad body"
+    ],
+    "local": [
+      "Long flexible trunk",
+      "Large ears and optional ivory tusks"
+    ],
+    "variation": [
+      "Different ear sizes",
+      "Young individuals with shorter tusks or none"
+    ]
+  },
+  {
+    "class_name": "flatfish",
+    "global": [
+      "Flattened oval aquatic body",
+      "Broad asymmetrical silhouette"
+    ],
+    "local": [
+      "Both eyes on one side of head in adults",
+      "Fins fringing body edges"
+    ],
+    "variation": [
+      "Mottled brown or sandy coloration",
+      "Different degrees of oval elongation"
+    ]
+  },
+  {
+    "class_name": "forest",
+    "global": [
+      "Dense continuous mass of trees",
+      "Layered canopy and vertical trunks"
+    ],
+    "local": [
+      "Overlapping foliage clusters",
+      "Branches and understory vegetation"
+    ],
+    "variation": [
+      "Coniferous and broadleaf canopies",
+      "Dense green or sparse seasonal foliage"
+    ]
+  },
+  {
+    "class_name": "fox",
+    "global": [
+      "Slender canine body with bushy tail",
+      "Pointed face and upright ears"
+    ],
+    "local": [
+      "Narrow muzzle and triangular ears",
+      "Thick fur around tail"
+    ],
+    "variation": [
+      "Red gray or pale coat variants",
+      "Winter coat may be denser"
+    ]
+  },
+  {
+    "class_name": "girl",
+    "global": [
+      "Child-sized human figure",
+      "Youthful body and facial proportions"
+    ],
+    "local": [
+      "Small hands and facial features",
+      "Developing limb proportions"
+    ],
+    "variation": [
+      "Different ages and body builds",
+      "Standing sitting or active poses"
+    ]
+  },
+  {
+    "class_name": "hamster",
+    "global": [
+      "Small rounded furry rodent",
+      "Compact body with short limbs"
+    ],
+    "local": [
+      "Rounded ears and prominent whiskers",
+      "Small paws and cheek pouches"
+    ],
+    "variation": [
+      "Golden brown white or gray coats",
+      "Cheeks expanded or relaxed"
+    ]
+  },
+  {
+    "class_name": "house",
+    "global": [
+      "Enclosed building with roof and walls",
+      "Compact residential structure"
+    ],
+    "local": [
+      "Windows and entrance door",
+      "Roofline above exterior walls"
+    ],
+    "variation": [
+      "Single and multiple stories",
+      "Flat or pitched roof forms"
+    ]
+  },
+  {
+    "class_name": "kangaroo",
+    "global": [
+      "Tall marsupial with powerful hindquarters",
+      "Long muscular tail and upright torso"
+    ],
+    "local": [
+      "Large hind feet and small forelimbs",
+      "Long pointed ears"
+    ],
+    "variation": [
+      "Gray and reddish coats",
+      "Upright resting or extended leaping pose"
+    ]
+  },
+  {
+    "class_name": "keyboard",
+    "global": [
+      "Flat rectangular array of keys",
+      "Regular grid-like arrangement"
+    ],
+    "local": [
+      "Individual raised keycaps",
+      "Long space bar on computer types"
+    ],
+    "variation": [
+      "Compact and full-sized layouts",
+      "Mechanical or low-profile keys"
+    ]
+  },
+  {
+    "class_name": "lamp",
+    "global": [
+      "Upright or hanging light fixture",
+      "Bulb enclosure supported by stand or mount"
+    ],
+    "local": [
+      "Shade around light source",
+      "Base or suspension fitting"
+    ],
+    "variation": [
+      "Conical and cylindrical shades",
+      "Table floor and hanging forms"
+    ]
+  },
+  {
+    "class_name": "lawn mower",
+    "global": [
+      "Low wheeled cutting machine",
+      "Compact rectangular or rounded deck"
+    ],
+    "local": [
+      "Long push handle or rider seat",
+      "Wheels around cutting housing"
+    ],
+    "variation": [
+      "Push and ride-on forms",
+      "Different deck widths and colors"
+    ]
+  },
+  {
+    "class_name": "leopard",
+    "global": [
+      "Muscular slender big cat",
+      "Golden fur covered with dark rosettes"
+    ],
+    "local": [
+      "Rosette markings on flanks",
+      "Long tail and rounded ears"
+    ],
+    "variation": [
+      "Melanistic dark individuals",
+      "Different spot density and coat shades"
+    ]
+  },
+  {
+    "class_name": "lion",
+    "global": [
+      "Large muscular feline with tawny coat",
+      "Broad head and strong shoulders"
+    ],
+    "local": [
+      "Rounded ears and tufted tail tip",
+      "Adult male often has a mane"
+    ],
+    "variation": [
+      "Mane absent in females",
+      "Mane varies from pale to dark"
+    ]
+  },
+  {
+    "class_name": "lizard",
+    "global": [
+      "Elongated scaled reptilian body",
+      "Long tail and sprawling limbs in many species"
+    ],
+    "local": [
+      "Scaly skin and clawed toes",
+      "Distinct eyes and tapered head"
+    ],
+    "variation": [
+      "Green brown or patterned scales",
+      "Some forms with reduced limbs"
+    ]
+  },
+  {
+    "class_name": "lobster",
+    "global": [
+      "Elongated armored crustacean",
+      "Segmented body with broad tail"
+    ],
+    "local": [
+      "Long antennae and jointed legs",
+      "Large claws in clawed species"
+    ],
+    "variation": [
+      "Spiny forms with reduced front claws",
+      "Dark live shell or red cooked shell"
+    ]
+  },
+  {
+    "class_name": "man",
+    "global": [
+      "Adult human figure",
+      "Mature facial and body proportions"
+    ],
+    "local": [
+      "Defined adult facial structure",
+      "Hands and limbs of adult proportions"
+    ],
+    "variation": [
+      "Varied facial hair and hairstyles",
+      "Different body builds and ages"
+    ]
+  },
+  {
+    "class_name": "maple tree",
+    "global": [
+      "Broadleaf tree with spreading crown",
+      "Branching woody trunk"
+    ],
+    "local": [
+      "Palmately lobed leaves",
+      "Paired winged seeds when visible"
+    ],
+    "variation": [
+      "Green red or yellow seasonal leaves",
+      "Bare branches in dormant season"
+    ]
+  },
+  {
+    "class_name": "motorcycle",
+    "global": [
+      "Two-wheeled motor vehicle with exposed frame",
+      "Compact elongated body"
+    ],
+    "local": [
+      "Engine beneath fuel tank",
+      "Handlebars and front fork"
+    ],
+    "variation": [
+      "Cruiser sport and upright forms",
+      "Covered or exposed engine components"
+    ]
+  },
+  {
+    "class_name": "mountain",
+    "global": [
+      "Large elevated rocky landform",
+      "Steep slopes and prominent summit"
+    ],
+    "local": [
+      "Ridgelines and rocky faces",
+      "Snow or vegetation on some slopes"
+    ],
+    "variation": [
+      "Rounded and jagged peaks",
+      "Snow-covered or bare surfaces"
+    ]
+  },
+  {
+    "class_name": "mouse",
+    "global": [
+      "Small slender rodent with long tail",
+      "Furred body and pointed muzzle"
+    ],
+    "local": [
+      "Rounded ears and fine whiskers",
+      "Thin feet and narrow tail"
+    ],
+    "variation": [
+      "Gray brown or white coats",
+      "Tail straight or curved"
+    ]
+  },
+  {
+    "class_name": "mushroom",
+    "global": [
+      "Fleshy fungal fruiting body",
+      "Cap above short stalk in many forms"
+    ],
+    "local": [
+      "Gills or pores beneath cap",
+      "Stem attached to cap"
+    ],
+    "variation": [
+      "Convex flat or funnel-shaped caps",
+      "Different cap colors and sizes"
+    ]
+  },
+  {
+    "class_name": "oak tree",
+    "global": [
+      "Large spreading broadleaf tree",
+      "Sturdy branching trunk"
+    ],
+    "local": [
+      "Lobed leaves in many species",
+      "Acorns with cup-shaped bases"
+    ],
+    "variation": [
+      "Rounded or pointed leaf lobes",
+      "Green foliage or autumn colors"
+    ]
+  },
+  {
+    "class_name": "orange",
+    "global": [
+      "Round citrus fruit with bright rind",
+      "Slightly textured spherical form"
+    ],
+    "local": [
+      "Fine pores on outer peel",
+      "Segmented juicy interior when cut"
+    ],
+    "variation": [
+      "Greenish to deep orange peel",
+      "Whole and peeled forms"
+    ]
+  },
+  {
+    "class_name": "orchid",
+    "global": [
+      "Showy flowers with symmetrical petal arrangement",
+      "Slender flower stalk with clustered blossoms"
+    ],
+    "local": [
+      "Prominent central lip petal",
+      "Distinct sepals and lateral petals"
+    ],
+    "variation": [
+      "White pink purple or yellow blossoms",
+      "Different lip shapes and flower sizes"
+    ]
+  },
+  {
+    "class_name": "otter",
+    "global": [
+      "Long sleek semi-aquatic mammal",
+      "Dense fur and tapered body"
+    ],
+    "local": [
+      "Small rounded ears and whiskered muzzle",
+      "Webbed feet and thick tail"
+    ],
+    "variation": [
+      "Wet flattened or dry fluffy fur",
+      "Floating on back or elongated swimming pose"
+    ]
+  },
+  {
+    "class_name": "palm tree",
+    "global": [
+      "Tall slender trunk topped with leaf crown",
+      "Large radiating foliage"
+    ],
+    "local": [
+      "Feather-like or fan-shaped fronds",
+      "Ringed trunk or retained leaf bases"
+    ],
+    "variation": [
+      "Single or clustered trunks",
+      "Upright and drooping fronds"
+    ]
+  },
+  {
+    "class_name": "pear",
+    "global": [
+      "Rounded fruit narrowing toward stem",
+      "Smooth or lightly speckled skin"
+    ],
+    "local": [
+      "Stem at narrow upper end",
+      "Broad rounded lower portion"
+    ],
+    "variation": [
+      "Green yellow or reddish skin",
+      "Elongated and rounder cultivars"
+    ]
+  },
+  {
+    "class_name": "pickup truck",
+    "global": [
+      "Road vehicle with separate open cargo bed",
+      "Cab ahead of rear load area"
+    ],
+    "local": [
+      "Tailgate and exposed cargo box",
+      "Raised body with large wheels"
+    ],
+    "variation": [
+      "Single and extended cab forms",
+      "Open or covered cargo bed"
+    ]
+  },
+  {
+    "class_name": "pine tree",
+    "global": [
+      "Evergreen conifer with tapered crown",
+      "Needle-covered branching structure"
+    ],
+    "local": [
+      "Needles bundled along twigs",
+      "Woody cones between branches"
+    ],
+    "variation": [
+      "Dense conical or irregular open crowns",
+      "Different needle lengths"
+    ]
+  },
+  {
+    "class_name": "plain",
+    "global": [
+      "Broad nearly level land surface",
+      "Expansive low-relief terrain"
+    ],
+    "local": [
+      "Long uninterrupted horizon",
+      "Low vegetation or exposed soil"
+    ],
+    "variation": [
+      "Grassy and sparsely vegetated surfaces",
+      "Gentle undulations or flat stretches"
+    ]
+  },
+  {
+    "class_name": "plate",
+    "global": [
+      "Broad shallow circular dish",
+      "Flat central serving surface"
+    ],
+    "local": [
+      "Raised or sloping rim",
+      "Flat underside or small foot ring"
+    ],
+    "variation": [
+      "Round square and oval forms",
+      "Plain or patterned surfaces"
+    ]
+  },
+  {
+    "class_name": "poppy",
+    "global": [
+      "Delicate open flower with thin petals",
+      "Bright blossom on slender stem"
+    ],
+    "local": [
+      "Dark central stamens in many forms",
+      "Broad overlapping papery petals"
+    ],
+    "variation": [
+      "Red orange pink or white petals",
+      "Closed bud or fully open bloom"
+    ]
+  },
+  {
+    "class_name": "porcupine",
+    "global": [
+      "Stocky rodent covered in long quills",
+      "Rounded body with rough spiky silhouette"
+    ],
+    "local": [
+      "Stiff pointed spines across back",
+      "Small eyes and blunt muzzle"
+    ],
+    "variation": [
+      "Raised or flattened quills",
+      "Different quill lengths and colors"
+    ]
+  },
+  {
+    "class_name": "possum",
+    "global": [
+      "Small to medium furred marsupial",
+      "Elongated muzzle and climbing body"
+    ],
+    "local": [
+      "Prominent ears and long tail",
+      "Grasping paws"
+    ],
+    "variation": [
+      "Gray brown or pale coats",
+      "Tail curled around support or extended"
+    ]
+  },
+  {
+    "class_name": "rabbit",
+    "global": [
+      "Compact furry animal with long ears",
+      "Rounded body and powerful hind legs"
+    ],
+    "local": [
+      "Long upright or drooping ears",
+      "Short fluffy tail and whiskers"
+    ],
+    "variation": [
+      "White brown gray or patterned coats",
+      "Different ear lengths and postures"
+    ]
+  },
+  {
+    "class_name": "raccoon",
+    "global": [
+      "Stocky gray-brown mammal",
+      "Bushy banded tail and pointed face"
+    ],
+    "local": [
+      "Dark mask around eyes",
+      "Dexterous five-fingered front paws"
+    ],
+    "variation": [
+      "Pale or dark coat shades",
+      "Tail extended or curled"
+    ]
+  },
+  {
+    "class_name": "ray",
+    "global": [
+      "Flattened broad aquatic body",
+      "Wing-like pectoral fins and narrow tail"
+    ],
+    "local": [
+      "Eyes on upper surface",
+      "Mouth and gill openings underneath"
+    ],
+    "variation": [
+      "Rounded or diamond-shaped discs",
+      "Spotted plain or patterned upper surfaces"
+    ]
+  },
+  {
+    "class_name": "road",
+    "global": [
+      "Long continuous paved or unpaved strip",
+      "Linear surface receding into distance"
+    ],
+    "local": [
+      "Lane markings and road edges",
+      "Curbs or shoulders when present"
+    ],
+    "variation": [
+      "Curved and straight layouts",
+      "Asphalt gravel or concrete surfaces"
+    ]
+  },
+  {
+    "class_name": "rocket",
+    "global": [
+      "Tall tapered cylindrical vehicle",
+      "Narrow pointed upper section"
+    ],
+    "local": [
+      "Fins or engine nozzles near base",
+      "Segmented body or booster attachments"
+    ],
+    "variation": [
+      "Single and multiple-stage forms",
+      "Launch vehicle with or without side boosters"
+    ]
+  },
+  {
+    "class_name": "rose",
+    "global": [
+      "Layered rounded flower with overlapping petals",
+      "Flowering woody stem"
+    ],
+    "local": [
+      "Spirally arranged petals",
+      "Serrated leaves and prickles on stems"
+    ],
+    "variation": [
+      "Single and densely double flowers",
+      "Red pink white or yellow blossoms"
+    ]
+  },
+  {
+    "class_name": "sea",
+    "global": [
+      "Large continuous water surface",
+      "Broad blue green or gray expanse"
+    ],
+    "local": [
+      "Wave crests and rippling texture",
+      "Foam along breaking waves"
+    ],
+    "variation": [
+      "Calm smooth or rough choppy surface",
+      "Color changes with illumination"
+    ]
+  },
+  {
+    "class_name": "seal",
+    "global": [
+      "Streamlined rounded marine mammal",
+      "Smooth furred body with flippers"
+    ],
+    "local": [
+      "Whiskered muzzle and large eyes",
+      "Rear flippers extending behind body"
+    ],
+    "variation": [
+      "Spotted or plain coats",
+      "Wet sleek or dry furred appearance"
+    ]
+  },
+  {
+    "class_name": "shark",
+    "global": [
+      "Streamlined elongated fish with pointed snout",
+      "Powerful tapered body"
+    ],
+    "local": [
+      "Prominent triangular dorsal fin",
+      "Multiple gill slits and asymmetrical tail"
+    ],
+    "variation": [
+      "Different body widths and dorsal fin shapes",
+      "Gray or patterned skin"
+    ]
+  },
+  {
+    "class_name": "shrew",
+    "global": [
+      "Tiny slender furry mammal",
+      "Long pointed snout and short limbs"
+    ],
+    "local": [
+      "Very small eyes and rounded ears",
+      "Fine whiskers around muzzle"
+    ],
+    "variation": [
+      "Different gray and brown fur shades",
+      "Variable tail lengths"
+    ]
+  },
+  {
+    "class_name": "skunk",
+    "global": [
+      "Small stocky mammal with bold black-white pattern",
+      "Bushy raised tail"
+    ],
+    "local": [
+      "White stripes or spots on dark coat",
+      "Small pointed muzzle"
+    ],
+    "variation": [
+      "Striped and spotted pattern forms",
+      "Tail raised or lowered"
+    ]
+  },
+  {
+    "class_name": "skyscraper",
+    "global": [
+      "Very tall multistory building",
+      "Slender vertical mass with repeated windows"
+    ],
+    "local": [
+      "Grid of facade panels",
+      "Roof crown or spire in some designs"
+    ],
+    "variation": [
+      "Glass curtain walls or masonry facades",
+      "Rectangular and tapering towers"
+    ]
+  },
+  {
+    "class_name": "snail",
+    "global": [
+      "Soft elongated animal with coiled shell",
+      "Low body beneath raised spiral"
+    ],
+    "local": [
+      "Eye-bearing tentacles",
+      "Broad muscular foot under body"
+    ],
+    "variation": [
+      "Different shell colors and spiral shapes",
+      "Body extended or withdrawn into shell"
+    ]
+  },
+  {
+    "class_name": "snake",
+    "global": [
+      "Long limbless scaled reptile",
+      "Flexible cylindrical or flattened body"
+    ],
+    "local": [
+      "Overlapping scales and narrow head",
+      "Forked tongue when visible"
+    ],
+    "variation": [
+      "Coiled or extended posture",
+      "Striped spotted or solid coloration"
+    ]
+  },
+  {
+    "class_name": "spider",
+    "global": [
+      "Eight-legged arachnid with two body regions",
+      "Radiating jointed legs around body"
+    ],
+    "local": [
+      "Rounded abdomen and smaller front body",
+      "Multiple small eyes"
+    ],
+    "variation": [
+      "Long thin or stout hairy legs",
+      "Different abdominal patterns"
+    ]
+  },
+  {
+    "class_name": "squirrel",
+    "global": [
+      "Small agile rodent with bushy tail",
+      "Compact torso and strong hind limbs"
+    ],
+    "local": [
+      "Large eyes and small ears",
+      "Clawed feet and incisors"
+    ],
+    "variation": [
+      "Gray reddish or dark coats",
+      "Tail curled over back or extended"
+    ]
+  },
+  {
+    "class_name": "streetcar",
+    "global": [
+      "Long rail vehicle with passenger windows",
+      "Boxy urban transit carriage"
+    ],
+    "local": [
+      "Metal wheels on rails",
+      "Overhead current collector in many forms"
+    ],
+    "variation": [
+      "Single or articulated cars",
+      "Vintage rounded and modern angular bodies"
+    ]
+  },
+  {
+    "class_name": "sunflower",
+    "global": [
+      "Large round flower head on tall stem",
+      "Radiating yellow petals around dark center"
+    ],
+    "local": [
+      "Dense disc florets in central circle",
+      "Broad rough leaves"
+    ],
+    "variation": [
+      "Different head sizes",
+      "Upright or drooping mature flower head"
+    ]
+  },
+  {
+    "class_name": "sweet pepper",
+    "global": [
+      "Smooth hollow lobed vegetable",
+      "Blocky rounded or elongated shape"
+    ],
+    "local": [
+      "Green stem at top",
+      "Glossy skin and internal seeds"
+    ],
+    "variation": [
+      "Green red yellow or orange fruits",
+      "Different numbers of rounded lobes"
+    ]
+  },
+  {
+    "class_name": "table",
+    "global": [
+      "Horizontal flat surface above supporting legs",
+      "Rectangular or round furniture outline"
+    ],
+    "local": [
+      "Flat top with edges",
+      "Legs or central pedestal"
+    ],
+    "variation": [
+      "Wood glass or metal surfaces",
+      "Low and tall designs"
+    ]
+  },
+  {
+    "class_name": "tank",
+    "global": [
+      "Heavy armored tracked vehicle",
+      "Low broad angular body"
+    ],
+    "local": [
+      "Continuous caterpillar tracks",
+      "Rotating turret and long gun barrel in many forms"
+    ],
+    "variation": [
+      "Different turret shapes",
+      "Camouflaged or plain armor paint"
+    ]
+  },
+  {
+    "class_name": "telephone",
+    "global": [
+      "Handheld or desk communication device",
+      "Compact body with receiver or screen"
+    ],
+    "local": [
+      "Keypad or rotary dial in older forms",
+      "Earpiece and microphone areas"
+    ],
+    "variation": [
+      "Corded and cordless forms",
+      "Push-button or touchscreen controls"
+    ]
+  },
+  {
+    "class_name": "television",
+    "global": [
+      "Rectangular display with surrounding frame",
+      "Flat or deep cabinet profile"
+    ],
+    "local": [
+      "Screen and narrow bezel",
+      "Stand or mounting points"
+    ],
+    "variation": [
+      "Bulky tube and thin flat-panel forms",
+      "Different screen aspect ratios"
+    ]
+  },
+  {
+    "class_name": "tiger",
+    "global": [
+      "Large muscular orange-toned feline",
+      "Bold dark stripes across body"
+    ],
+    "local": [
+      "White areas around muzzle and cheeks",
+      "Long ringed tail"
+    ],
+    "variation": [
+      "White-coated individuals with dark stripes",
+      "Variation in stripe spacing and thickness"
+    ]
+  },
+  {
+    "class_name": "tractor",
+    "global": [
+      "Heavy agricultural wheeled vehicle",
+      "High body with prominent large rear wheels"
+    ],
+    "local": [
+      "Driver seat or enclosed cab",
+      "Engine hood and front axle"
+    ],
+    "variation": [
+      "Open and enclosed driver compartments",
+      "Different wheel sizes and paint colors"
+    ]
+  },
+  {
+    "class_name": "train",
+    "global": [
+      "Long connected rail vehicles",
+      "Linear sequence of carriages or locomotive"
+    ],
+    "local": [
+      "Metal wheels beneath chassis",
+      "Couplers and carriage windows"
+    ],
+    "variation": [
+      "Passenger and freight car forms",
+      "Diesel electric and steam locomotive shapes"
+    ]
+  },
+  {
+    "class_name": "trout",
+    "global": [
+      "Streamlined elongated freshwater fish",
+      "Speckled or spotted body"
+    ],
+    "local": [
+      "Small adipose fin behind dorsal fin",
+      "Dark spots along flanks"
+    ],
+    "variation": [
+      "Rainbow colored side bands in some forms",
+      "Brown or silver body shades"
+    ]
+  },
+  {
+    "class_name": "tulip",
+    "global": [
+      "Upright cup-shaped flower on smooth stem",
+      "Broad petals forming rounded bloom"
+    ],
+    "local": [
+      "Six petal-like tepals",
+      "Long smooth pointed leaves"
+    ],
+    "variation": [
+      "Red yellow pink or white blossoms",
+      "Closed cup or open star-like flower"
+    ]
+  },
+  {
+    "class_name": "turtle",
+    "global": [
+      "Low reptilian body enclosed in shell",
+      "Domed or flattened oval carapace"
+    ],
+    "local": [
+      "Scaly head projecting from shell",
+      "Four limbs or flippers"
+    ],
+    "variation": [
+      "Land and aquatic shell shapes",
+      "Head and limbs extended or withdrawn"
+    ]
+  },
+  {
+    "class_name": "wardrobe",
+    "global": [
+      "Tall enclosed storage furniture",
+      "Vertical rectangular cabinet"
+    ],
+    "local": [
+      "Hinged or sliding doors",
+      "Handles and internal hanging space"
+    ],
+    "variation": [
+      "Wooden or painted panels",
+      "Single and multiple-door designs"
+    ]
+  },
+  {
+    "class_name": "whale",
+    "global": [
+      "Very large streamlined aquatic mammal",
+      "Rounded elongated body with tapered tail"
+    ],
+    "local": [
+      "Horizontal broad tail flukes",
+      "Blowhole on upper head"
+    ],
+    "variation": [
+      "Some species with dorsal fins",
+      "Dark gray black or mottled coloration"
+    ]
+  },
+  {
+    "class_name": "willow tree",
+    "global": [
+      "Tree with slender flexible branches",
+      "Often broad drooping crown"
+    ],
+    "local": [
+      "Long narrow leaves",
+      "Hanging twigs in weeping forms"
+    ],
+    "variation": [
+      "Upright and weeping growth forms",
+      "Leafy or bare seasonal branches"
+    ]
+  },
+  {
+    "class_name": "wolf",
+    "global": [
+      "Large long-legged canine",
+      "Dense fur and powerful elongated body"
+    ],
+    "local": [
+      "Pointed ears and broad muzzle",
+      "Bushy tail held behind body"
+    ],
+    "variation": [
+      "Gray white black or brown coats",
+      "Dense winter fur or shorter summer coat"
+    ]
+  },
+  {
+    "class_name": "woman",
+    "global": [
+      "Adult human figure",
+      "Mature facial and body proportions"
+    ],
+    "local": [
+      "Adult hands and facial features",
+      "Varied hair and limb proportions"
+    ],
+    "variation": [
+      "Different ages and body builds",
+      "Varied hairstyles and poses"
+    ]
+  },
+  {
+    "class_name": "worm",
+    "global": [
+      "Long soft limbless body",
+      "Cylindrical or flattened flexible form"
+    ],
+    "local": [
+      "Repeated segments in annelid forms",
+      "Tapered ends"
+    ],
+    "variation": [
+      "Pink brown or pale coloration",
+      "Straight curved or coiled body"
+    ]
+  }
+]
