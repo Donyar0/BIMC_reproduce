@@ -303,7 +303,7 @@ def self_test():
     A=sp.csr_matrix(a)
     args=argparse.Namespace(seed=1,coverage_repeats=2)
     r=shot_diagnostic(A,D.numpy(),[np.arange(len(a))],args,'J0')
-    assert len(r)==8 and all(0<=v['missing_query_mass']<=1.00001 for v in r)
+    assert len(r)==10 and all(0<=v['missing_query_mass']<=1.00001 for v in r)
     assert all(v['n_support']+v['n_holdout']<=len(a) for v in r)
     assert len(METHODS)==20 and len(set(METHODS))==20
     print('Matched missing atoms / fixed mass / zero fallback / disjoint shot diagnostic PASS')
