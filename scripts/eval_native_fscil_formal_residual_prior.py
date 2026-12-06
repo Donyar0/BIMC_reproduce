@@ -17,7 +17,7 @@ from eval_native_fscil_prior_shrinkage import visual_stats,affine_fit,fit_prior,
 from eval_native_fscil_residual_prior import residual_fit,residual_predict,fit_residual_prior
 from eval_native_fscil_formal_shrinkage import arrival,fit_base_prior
 
-METHODS=('A0','A1','A1_R','A1_SHRINK','A1_RES_SHRINK')
+METHODS=('A0','A1','A1_R','A1_SHRINK','RES_FIXED_RISK','A1_RES_SHRINK')
 
 def find_reference(args,dataset,fp,tasks,picked):
     hits=[]
@@ -100,7 +100,7 @@ def run(dataset,args):
     info=dict(dataset=dataset,seed=args.seed,args=vars(args),feature_fingerprint=fp,complete=False,
         task_classes=[t.tolist() for t in tasks],support_counts=[len(ix) for ix in picked],
         reference=str(source),
-        note='Reuse exact archived A1 map and affine prior. Only new fit is residual prior and LOO risk using unchanged base-only estimator with fixed ridge rule. Same five supports, class names, original shrink formula and cosine classifier. No historical image use in incremental method, no additional module or formal test tuning. Prior official benchmark exploration means this is not a fresh confirmatory test.')
+        note='Reuse exact archived A1 map and affine prior. Only new fit is residual prior and LOO risk using unchanged base-only estimator with fixed ridge rule. Same five supports, class names, original shrink formula and cosine classifier. RES_FIXED_RISK uses the residual prior with the original affine risk to isolate prior replacement. No historical image use in incremental method, no additional module or formal test tuning. Prior official benchmark exploration means this is not a fresh confirmatory test.')
     (out/'metadata.json').write_text(json.dumps(info,indent=2))
     np.savez_compressed(out/'support_indices.npz',**{f'class_{c}':ix for c,ix in enumerate(picked)})
 
@@ -132,8 +132,10 @@ def run(dataset,args):
             local=[np.arange(5*j,5*(j+1)) for j in range(len(ids))]
         new,scale,dd=arrival(xx,tt,B,beta,shift,risk,local,t==0)
         new['A1_RES_SHRINK'],ra=residual_arrival(xx,tt,B,model,resrisk,local,t==0,new['A1'])
+        new['RES_FIXED_RISK'],fa=residual_arrival(xx,tt,B,model,risk,local,t==0,new['A1'])
         for j,row in enumerate(dd):
-            row.update(residual_risk=float(resrisk),residual_alpha=float(ra[j]),
+            if abs(float(fa[j])-row['alpha'])>1e-9:raise ValueError('Fixed risk changed fusion weight')
+            row.update(residual_risk=float(resrisk),residual_alpha=float(ra[j]),residual_fixed_alpha=float(fa[j]),
                 residual_cosine_to_A1=float((new['A1'][j]*new['A1_RES_SHRINK'][j]).sum()))
         for name,p in new.items():banks[name]=append(banks.get(name),p)
         scales=append(scales,scale)
@@ -147,12 +149,13 @@ def run(dataset,args):
         s1=q1[ix]@banks['A1'].T
         sh=q1[ix]@banks['A1_SHRINK'].T
         rs=q1[ix]@banks['A1_RES_SHRINK'].T
-        for score in (sh,rs):
+        fr=q1[ix]@banks['RES_FIXED_RISK'].T
+        for score in (sh,rs,fr):
             if not torch.allclose(score[:,:base],s1[:,:base],atol=1e-6,rtol=1e-5):
                 raise ValueError('SHRINK changed base logits')
             if t==0 and not torch.equal(score.argmax(1),s1.argmax(1)):
                 raise ValueError('Base identity mismatch')
-        ss={'A0':q0[ix]@banks['A0'].T,'A1':s1,'A1_R':s1*scales,'A1_SHRINK':sh,'A1_RES_SHRINK':rs}
+        ss={'A0':q0[ix]@banks['A0'].T,'A1':s1,'A1_R':s1*scales,'A1_SHRINK':sh,'RES_FIXED_RISK':fr,'A1_RES_SHRINK':rs}
         for name,score in ss.items():
             if not torch.isfinite(score).all():raise ValueError('Nonfinite score')
             s=score.cpu().numpy();pr=s.argmax(1);ok=pr==yy
@@ -187,7 +190,7 @@ def run(dataset,args):
     with np.load(source/'predictions.npz',allow_pickle=False) as ref:
         if not np.array_equal(ref['y'],y):raise ValueError('Archived test labels mismatch')
         for t in range(len(tasks)):
-            for m in METHODS[:-1]:
+            for m in ('A0','A1','A1_R','A1_SHRINK'):
                 k=f'{m}_s{t}'
                 if ref[k].shape!=preds[k].shape:raise ValueError('Archived prediction shape mismatch')
                 checks.append(dict(method=m,session=t,agreement=float((ref[k]==preds[k]).mean())))
@@ -216,7 +219,12 @@ def self_test():
     torch.testing.assert_close(p,normalized(expected.float()))
     torch.testing.assert_close(a,aa)
     assert torch.isfinite(p).all() and (a>=0).all() and (a<=1).all()
-    print('Residual prior migration / base identity / five-shot shrinkage PASS')
+    _,arisk,_=fit_prior(T,X,groups,np.arange(6))
+    fixed,fa=residual_arrival(X[:5],T[:1],B,model,arisk,[np.arange(5)],False,normalized(m.float()))
+    expected,aa=shrink(m,v,residual_predict(T[:1].double(),model),arisk)
+    torch.testing.assert_close(fixed,normalized(expected.float()))
+    torch.testing.assert_close(fa,aa)
+    print('Residual prior migration / base identity / fixed risk / five-shot shrinkage PASS')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
