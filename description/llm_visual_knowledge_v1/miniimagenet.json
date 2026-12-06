@@ -1,0 +1,1502 @@
+[
+  {
+    "class_name": "house finch",
+    "global": [
+      "Small compact finch with streaked body",
+      "Adult male often has reddish head and breast"
+    ],
+    "local": [
+      "Short thick conical bill",
+      "Dark streaks along pale flanks"
+    ],
+    "variation": [
+      "Females brown and heavily streaked",
+      "Male coloration ranges from red to orange or yellow"
+    ]
+  },
+  {
+    "class_name": "robin",
+    "global": [
+      "Medium thrush-like bird with upright body",
+      "Gray-brown back and reddish-orange breast in American form"
+    ],
+    "local": [
+      "Rounded head with pale eye markings",
+      "Slender pointed bill and long legs"
+    ],
+    "variation": [
+      "Females typically have duller breast and head",
+      "Juveniles may show spotted underparts"
+    ]
+  },
+  {
+    "class_name": "triceratops",
+    "global": [
+      "Large reconstructed quadrupedal dinosaur",
+      "Heavy body and broad bony head frill"
+    ],
+    "local": [
+      "Three facial horns",
+      "Parrot-like beak and thick neck frill"
+    ],
+    "variation": [
+      "Reconstructions vary in skin color and texture",
+      "Horn lengths differ with age and depiction"
+    ]
+  },
+  {
+    "class_name": "green mamba",
+    "global": [
+      "Long slender green snake",
+      "Smooth scaled body and narrow elongated head"
+    ],
+    "local": [
+      "Overlapping green scales",
+      "Round eyes and tapered tail"
+    ],
+    "variation": [
+      "Green shade ranges from bright to darker",
+      "Coiled or extended body posture"
+    ]
+  },
+  {
+    "class_name": "harvestman",
+    "global": [
+      "Small oval arachnid body with long radiating legs",
+      "Single compact-looking body outline"
+    ],
+    "local": [
+      "Eight slender jointed legs",
+      "Small raised eye-bearing area"
+    ],
+    "variation": [
+      "Leg lengths and body colors vary by species",
+      "Legs extended or folded near body"
+    ]
+  },
+  {
+    "class_name": "toucan",
+    "global": [
+      "Medium or large bird with oversized colorful bill",
+      "Compact body and relatively short wings"
+    ],
+    "local": [
+      "Very large deep bill with tapered tip",
+      "Contrasting facial and breast patches"
+    ],
+    "variation": [
+      "Bill colors and feather patterns vary by species",
+      "Bill seen in profile or front view"
+    ]
+  },
+  {
+    "class_name": "goose",
+    "global": [
+      "Large waterfowl with elongated neck",
+      "Heavy oval body and broad wings"
+    ],
+    "local": [
+      "Broad bill and webbed feet",
+      "Long neck above rounded chest"
+    ],
+    "variation": [
+      "White gray brown or patterned plumage",
+      "Neck stretched upright or curved"
+    ]
+  },
+  {
+    "class_name": "jellyfish",
+    "global": [
+      "Translucent gelatinous aquatic form",
+      "Rounded bell with trailing tentacles"
+    ],
+    "local": [
+      "Umbrella-shaped bell edge",
+      "Fine tentacles or thicker oral arms"
+    ],
+    "variation": [
+      "Bell may be flattened or domed",
+      "Transparent pink blue or pale coloration"
+    ]
+  },
+  {
+    "class_name": "nematode",
+    "global": [
+      "Long slender unsegmented wormlike body",
+      "Smooth cylindrical tapered silhouette"
+    ],
+    "local": [
+      "Narrow anterior and posterior ends",
+      "Smooth translucent outer covering"
+    ],
+    "variation": [
+      "Straight curved or coiled forms",
+      "Body thickness varies with species and age"
+    ]
+  },
+  {
+    "class_name": "king crab",
+    "global": [
+      "Large spiny crustacean with wide body",
+      "Long robust spreading legs"
+    ],
+    "local": [
+      "Hard spined carapace",
+      "Paired pincers and jointed leg segments"
+    ],
+    "variation": [
+      "Shell coloration varies from reddish to brown",
+      "Legs extended or folded beneath body"
+    ]
+  },
+  {
+    "class_name": "dugong",
+    "global": [
+      "Large rounded marine mammal with smooth gray skin",
+      "Heavy streamlined body and tapered tail"
+    ],
+    "local": [
+      "Downturned broad muzzle",
+      "Paddle-like foreflippers and fluked tail"
+    ],
+    "variation": [
+      "Light or darker gray skin",
+      "Young individuals smaller with smoother contours"
+    ]
+  },
+  {
+    "class_name": "Walker hound",
+    "global": [
+      "Lean athletic tri-colored hound",
+      "Long-legged rectangular body"
+    ],
+    "local": [
+      "Long drooping ears and elongated muzzle",
+      "Black saddle markings on white and tan coat"
+    ],
+    "variation": [
+      "Different amounts of black white and tan",
+      "Tail raised or relaxed"
+    ]
+  },
+  {
+    "class_name": "Ibizan hound",
+    "global": [
+      "Tall slender sighthound with elegant angular silhouette",
+      "Deep chest and long narrow limbs"
+    ],
+    "local": [
+      "Large upright pointed ears",
+      "Long narrow muzzle and pinkish nose"
+    ],
+    "variation": [
+      "Smooth or wirehaired coats",
+      "Red white or red-and-white markings"
+    ]
+  },
+  {
+    "class_name": "Saluki",
+    "global": [
+      "Slender long-legged sighthound",
+      "Deep narrow chest and tucked abdomen"
+    ],
+    "local": [
+      "Long narrow head",
+      "Feathering on ears and tail in feathered form"
+    ],
+    "variation": [
+      "Smooth and feathered coat forms",
+      "Cream golden black or patterned colors"
+    ]
+  },
+  {
+    "class_name": "golden retriever",
+    "global": [
+      "Medium-large sturdy dog with golden feathered coat",
+      "Balanced body with broad head"
+    ],
+    "local": [
+      "Dropped ears and dark nose",
+      "Long feathered tail and chest hair"
+    ],
+    "variation": [
+      "Cream to deep golden coat shades",
+      "Straight or slightly wavy coat"
+    ]
+  },
+  {
+    "class_name": "Gordon setter",
+    "global": [
+      "Large athletic black-and-tan dog",
+      "Long feathered coat and strong build"
+    ],
+    "local": [
+      "Tan markings above eyes and on legs",
+      "Long pendant ears and feathered tail"
+    ],
+    "variation": [
+      "Amount of feathering varies with age and grooming",
+      "Black coat may show different sheen"
+    ]
+  },
+  {
+    "class_name": "komondor",
+    "global": [
+      "Large heavy dog with long white corded coat",
+      "Shaggy silhouette obscuring body outline"
+    ],
+    "local": [
+      "Thick rope-like hair cords",
+      "Face partly concealed by hanging coat"
+    ],
+    "variation": [
+      "Young coats may be fluffy before cords develop",
+      "Cord lengths vary with grooming"
+    ]
+  },
+  {
+    "class_name": "boxer",
+    "global": [
+      "Medium-large muscular short-haired dog",
+      "Square build and deep chest"
+    ],
+    "local": [
+      "Short broad muzzle and pronounced lower jaw",
+      "Dark facial mask in many individuals"
+    ],
+    "variation": [
+      "Fawn brindle or white coat patterns",
+      "Natural or cropped ear appearance"
+    ]
+  },
+  {
+    "class_name": "Tibetan mastiff",
+    "global": [
+      "Large robust dog with dense long coat",
+      "Broad heavy head and substantial neck ruff"
+    ],
+    "local": [
+      "Thick mane-like hair around shoulders",
+      "Bushy tail often curved over back"
+    ],
+    "variation": [
+      "Black tan red or other coat shades",
+      "Ruff density varies with season and age"
+    ]
+  },
+  {
+    "class_name": "French bulldog",
+    "global": [
+      "Small stocky muscular dog",
+      "Compact body and short flat-faced head"
+    ],
+    "local": [
+      "Large upright bat-like ears",
+      "Short broad muzzle and facial folds"
+    ],
+    "variation": [
+      "Brindle fawn or pied coats",
+      "Ear angle and facial folds vary"
+    ]
+  },
+  {
+    "class_name": "malamute",
+    "global": [
+      "Large powerful thick-coated sled-dog type",
+      "Broad body and bushy curved tail"
+    ],
+    "local": [
+      "Triangular upright ears",
+      "Distinct facial mask and thick neck fur"
+    ],
+    "variation": [
+      "Gray black sable or reddish coat with pale areas",
+      "Dense winter coat or shorter seasonal coat"
+    ]
+  },
+  {
+    "class_name": "dalmatian",
+    "global": [
+      "Medium-large athletic dog with white spotted coat",
+      "Lean muscular body"
+    ],
+    "local": [
+      "Discrete black or liver-colored spots",
+      "Long tapering tail and dropped ears"
+    ],
+    "variation": [
+      "Spot size and spacing vary among individuals",
+      "Young puppies develop visible spots with age"
+    ]
+  },
+  {
+    "class_name": "Newfoundland",
+    "global": [
+      "Very large heavy-bodied dog",
+      "Dense long coat and broad head"
+    ],
+    "local": [
+      "Small pendant ears",
+      "Broad muzzle and thick tail"
+    ],
+    "variation": [
+      "Black brown gray or black-and-white coats",
+      "Wet coat may look flatter than dry coat"
+    ]
+  },
+  {
+    "class_name": "miniature poodle",
+    "global": [
+      "Small elegant dog with curly dense coat",
+      "Compact proportioned body"
+    ],
+    "local": [
+      "Long narrow muzzle",
+      "Dropped ears covered with curls"
+    ],
+    "variation": [
+      "Varied solid coat colors",
+      "Different clipped and natural curly grooming styles"
+    ]
+  },
+  {
+    "class_name": "white wolf",
+    "global": [
+      "Large long-legged canine with pale coat",
+      "Dense fur and elongated muzzle"
+    ],
+    "local": [
+      "Upright pointed ears",
+      "Bushy tail and thick neck fur"
+    ],
+    "variation": [
+      "White to creamy gray coat tones",
+      "Seasonal coat density changes"
+    ]
+  },
+  {
+    "class_name": "African hunting dog",
+    "global": [
+      "Lean long-legged wild canine",
+      "Mottled black tan and white coat"
+    ],
+    "local": [
+      "Large rounded upright ears",
+      "Long tail often with white tip"
+    ],
+    "variation": [
+      "Irregular coat patches differ by individual",
+      "Ears rotate or tilt with posture"
+    ]
+  },
+  {
+    "class_name": "Arctic fox",
+    "global": [
+      "Small compact fox with thick fur",
+      "Rounded body and bushy tail"
+    ],
+    "local": [
+      "Short rounded ears",
+      "Short muzzle and heavily furred paws"
+    ],
+    "variation": [
+      "White winter coat in many individuals",
+      "Brown-gray summer coat or darker blue morph"
+    ]
+  },
+  {
+    "class_name": "lion",
+    "global": [
+      "Large tawny muscular feline",
+      "Broad head and strong shoulders"
+    ],
+    "local": [
+      "Rounded ears and dark tail tuft",
+      "Mane in adult males"
+    ],
+    "variation": [
+      "Females lack prominent mane",
+      "Male mane varies in color and fullness"
+    ]
+  },
+  {
+    "class_name": "meerkat",
+    "global": [
+      "Small slender mongoose with elongated body",
+      "Often upright alert posture"
+    ],
+    "local": [
+      "Dark patches around eyes",
+      "Pointed muzzle and thin tapering tail"
+    ],
+    "variation": [
+      "Standing upright or walking on four legs",
+      "Back bands vary in contrast"
+    ]
+  },
+  {
+    "class_name": "ladybug",
+    "global": [
+      "Small domed oval beetle",
+      "Rounded glossy shell"
+    ],
+    "local": [
+      "Spots on wing covers in many species",
+      "Short antennae and six legs"
+    ],
+    "variation": [
+      "Red orange yellow or black forms",
+      "Different spot numbers and sizes"
+    ]
+  },
+  {
+    "class_name": "rhinoceros beetle",
+    "global": [
+      "Large stout armored beetle",
+      "Heavy convex body"
+    ],
+    "local": [
+      "Hornlike head or thorax projections in many males",
+      "Glossy hard wing covers"
+    ],
+    "variation": [
+      "Females often have reduced horns",
+      "Horn shape and length vary by species"
+    ]
+  },
+  {
+    "class_name": "ant",
+    "global": [
+      "Small segmented insect with narrow waist",
+      "Elongated body and six legs"
+    ],
+    "local": [
+      "Elbowed antennae",
+      "Distinct head thorax and abdomen"
+    ],
+    "variation": [
+      "Black red or brown forms",
+      "Winged reproductive individuals and wingless workers"
+    ]
+  },
+  {
+    "class_name": "black-footed ferret",
+    "global": [
+      "Slender elongated mammal with pale buff fur",
+      "Low body and short legs"
+    ],
+    "local": [
+      "Dark mask around eyes",
+      "Black feet and dark tail tip"
+    ],
+    "variation": [
+      "Coat shade varies with season",
+      "Body extended or curled"
+    ]
+  },
+  {
+    "class_name": "three-toed sloth",
+    "global": [
+      "Slow-looking arboreal mammal with shaggy fur",
+      "Rounded head and long limbs"
+    ],
+    "local": [
+      "Three long curved claws on each forelimb",
+      "Dark facial markings in some forms"
+    ],
+    "variation": [
+      "Fur can appear gray brown or greenish",
+      "Hanging or curled resting posture"
+    ]
+  },
+  {
+    "class_name": "rock beauty",
+    "global": [
+      "Laterally compressed tropical fish",
+      "Bright yellow body areas with large dark flank patch"
+    ],
+    "local": [
+      "Small mouth and rounded fins",
+      "Dark patch contrasting yellow head and tail region"
+    ],
+    "variation": [
+      "Juveniles have smaller dark flank spot",
+      "Dark body area expands with maturity"
+    ]
+  },
+  {
+    "class_name": "aircraft carrier",
+    "global": [
+      "Very large naval vessel with broad flat deck",
+      "Long rectangular ship silhouette"
+    ],
+    "local": [
+      "Island-shaped superstructure offset to one side",
+      "Flight deck markings and aircraft when visible"
+    ],
+    "variation": [
+      "Different deck layouts and island shapes",
+      "Deck appearance varies with aircraft arrangement"
+    ]
+  },
+  {
+    "class_name": "ashcan",
+    "global": [
+      "Upright waste container with hollow body",
+      "Cylindrical or boxy rigid shape"
+    ],
+    "local": [
+      "Open top or removable lid",
+      "Rim and optional side handles"
+    ],
+    "variation": [
+      "Galvanized metal or plastic construction",
+      "Open and closed lid configurations"
+    ]
+  },
+  {
+    "class_name": "barrel",
+    "global": [
+      "Large cylindrical or bulging container",
+      "Rounded body with flat ends"
+    ],
+    "local": [
+      "Circular metal hoops on wooden types",
+      "Staves or continuous curved wall"
+    ],
+    "variation": [
+      "Wooden and metal forms",
+      "Straight-sided and bulging shapes"
+    ]
+  },
+  {
+    "class_name": "beer bottle",
+    "global": [
+      "Narrow-necked glass container",
+      "Tall rounded bottle body"
+    ],
+    "local": [
+      "Capped lip and elongated neck",
+      "Printed label around body in many forms"
+    ],
+    "variation": [
+      "Brown green or clear glass",
+      "Long-neck and stubby bottle designs"
+    ]
+  },
+  {
+    "class_name": "bookshop",
+    "global": [
+      "Interior or storefront with many displayed books",
+      "Dense repeated rectangular book spines"
+    ],
+    "local": [
+      "Shelves arranged in rows",
+      "Display tables and stacks of books"
+    ],
+    "variation": [
+      "Open aisle or compact shelf layout",
+      "Different signage and shelf arrangements"
+    ]
+  },
+  {
+    "class_name": "cannon",
+    "global": [
+      "Heavy mounted cylindrical gun structure",
+      "Long barrel supported by carriage or base"
+    ],
+    "local": [
+      "Wide circular muzzle opening",
+      "Wheeled carriage or fixed mount"
+    ],
+    "variation": [
+      "Historical cast-metal and later forms",
+      "Different barrel lengths and mount shapes"
+    ]
+  },
+  {
+    "class_name": "carousel",
+    "global": [
+      "Circular amusement ride with central canopy",
+      "Rotating platform with decorative seats"
+    ],
+    "local": [
+      "Vertical poles supporting animal-shaped mounts",
+      "Ornate canopy trim and repeated lights"
+    ],
+    "variation": [
+      "Horse and other decorative seat forms",
+      "Different canopy colors and ornamentation"
+    ]
+  },
+  {
+    "class_name": "carton",
+    "global": [
+      "Folded paperboard container with angular sides",
+      "Lightweight rectangular package"
+    ],
+    "local": [
+      "Seams and folded flaps",
+      "Printed panels or gabled top in some forms"
+    ],
+    "variation": [
+      "Plain brown or printed colored surfaces",
+      "Open and closed tops"
+    ]
+  },
+  {
+    "class_name": "catamaran",
+    "global": [
+      "Watercraft with two parallel hulls",
+      "Wide stable deck spanning hulls"
+    ],
+    "local": [
+      "Crossbeam or platform between hulls",
+      "Mast and sails in sailing forms"
+    ],
+    "variation": [
+      "Sailing and motorized configurations",
+      "Different hull widths and deck shapes"
+    ]
+  },
+  {
+    "class_name": "chime",
+    "global": [
+      "Cluster of suspended slender sound-producing pieces",
+      "Vertical hanging arrangement"
+    ],
+    "local": [
+      "Metal tubes or bars suspended by strings",
+      "Central striker in many wind-chime forms"
+    ],
+    "variation": [
+      "Metal bamboo or glass elements",
+      "Different tube lengths and decorative shapes"
+    ]
+  },
+  {
+    "class_name": "clog",
+    "global": [
+      "Slip-on footwear with substantial sole",
+      "Rounded closed toe in many forms"
+    ],
+    "local": [
+      "Thick rigid or molded sole",
+      "Open heel or heel strap"
+    ],
+    "variation": [
+      "Traditional wooden and molded modern forms",
+      "Solid or perforated uppers"
+    ]
+  },
+  {
+    "class_name": "cocktail shaker",
+    "global": [
+      "Handheld cylindrical metal or glass vessel",
+      "Tapered body with fitted top"
+    ],
+    "local": [
+      "Separable lid and cap",
+      "Smooth reflective metal walls"
+    ],
+    "variation": [
+      "Three-piece and two-piece designs",
+      "Polished or brushed metal finish"
+    ]
+  },
+  {
+    "class_name": "combination lock",
+    "global": [
+      "Small rigid locking device with numbered controls",
+      "Compact metal body"
+    ],
+    "local": [
+      "Rotating numbered dial or wheels",
+      "Curved shackle in padlock forms"
+    ],
+    "variation": [
+      "Single dial and multiple-wheel designs",
+      "Different casing colors and sizes"
+    ]
+  },
+  {
+    "class_name": "crate",
+    "global": [
+      "Rectangular rigid storage container",
+      "Boxlike structure with open or slatted sides"
+    ],
+    "local": [
+      "Reinforced corners",
+      "Handhold cutouts or slats"
+    ],
+    "variation": [
+      "Wooden slatted and molded plastic forms",
+      "Open top or covered configuration"
+    ]
+  },
+  {
+    "class_name": "cuirass",
+    "global": [
+      "Rigid armor shaped around torso",
+      "Curved chest and back plates"
+    ],
+    "local": [
+      "Contoured breastplate",
+      "Arm openings and shoulder fastenings"
+    ],
+    "variation": [
+      "Polished or decorated metal surfaces",
+      "Different waist contours and plate shapes"
+    ]
+  },
+  {
+    "class_name": "dishrag",
+    "global": [
+      "Small flexible textile cloth",
+      "Flat or crumpled rectangular form"
+    ],
+    "local": [
+      "Woven or knitted fiber texture",
+      "Hemmed edges or loops"
+    ],
+    "variation": [
+      "Solid striped or checked fabric",
+      "Dry flat or wet folded appearance"
+    ]
+  },
+  {
+    "class_name": "dome",
+    "global": [
+      "Rounded architectural roof with curved profile",
+      "Hemispherical or bulbous upper structure"
+    ],
+    "local": [
+      "Curved roof ribs or panel seams",
+      "Circular supporting base"
+    ],
+    "variation": [
+      "Smooth and ribbed surfaces",
+      "Shallow and tall domed shapes"
+    ]
+  },
+  {
+    "class_name": "electric guitar",
+    "global": [
+      "Stringed instrument with solid or semi-hollow body",
+      "Long narrow neck above contoured body"
+    ],
+    "local": [
+      "Metal strings over pickups",
+      "Frets and tuning pegs"
+    ],
+    "variation": [
+      "Single-cut double-cut and other body forms",
+      "Different colors and pickup layouts"
+    ]
+  },
+  {
+    "class_name": "file",
+    "global": [
+      "Elongated hand tool with abrasive metal surface",
+      "Narrow straight body and handle"
+    ],
+    "local": [
+      "Rows of small cut teeth",
+      "Tapered tang or fitted grip"
+    ],
+    "variation": [
+      "Flat round and half-round cross sections",
+      "Coarse or fine tooth patterns"
+    ]
+  },
+  {
+    "class_name": "fire screen",
+    "global": [
+      "Freestanding barrier with framed mesh panel",
+      "Broad upright rectangular or arched form"
+    ],
+    "local": [
+      "Fine metal mesh",
+      "Decorative frame and supporting feet"
+    ],
+    "variation": [
+      "Single-panel and folding multi-panel forms",
+      "Plain and ornamental frames"
+    ]
+  },
+  {
+    "class_name": "frying pan",
+    "global": [
+      "Shallow round cooking vessel",
+      "Broad flat base with low sides"
+    ],
+    "local": [
+      "Long projecting handle",
+      "Curved or sloped rim"
+    ],
+    "variation": [
+      "Cast iron stainless steel or coated surfaces",
+      "Different diameters and handle shapes"
+    ]
+  },
+  {
+    "class_name": "garbage truck",
+    "global": [
+      "Large heavy road vehicle with bulky rear body",
+      "Tall boxlike cargo compartment"
+    ],
+    "local": [
+      "Loading opening or mechanical lifting assembly",
+      "Large wheels and cab"
+    ],
+    "variation": [
+      "Rear side and front loading configurations",
+      "Different body colors and container shapes"
+    ]
+  },
+  {
+    "class_name": "hair slide",
+    "global": [
+      "Small elongated hair fastener",
+      "Curved or flat decorative shape"
+    ],
+    "local": [
+      "Clasp or spring mechanism",
+      "Smooth decorated upper surface"
+    ],
+    "variation": [
+      "Metal plastic or fabric-covered designs",
+      "Plain and jeweled forms"
+    ]
+  },
+  {
+    "class_name": "holster",
+    "global": [
+      "Fitted pouch shaped to hold an object",
+      "Compact contoured sheath"
+    ],
+    "local": [
+      "Belt attachment or retention strap",
+      "Open mouth with shaped lower pocket"
+    ],
+    "variation": [
+      "Leather fabric and molded polymer forms",
+      "Different closure and mounting styles"
+    ]
+  },
+  {
+    "class_name": "horizontal bar",
+    "global": [
+      "Straight elevated cylindrical exercise bar",
+      "Simple linear structure between uprights"
+    ],
+    "local": [
+      "Supporting posts or mounting brackets",
+      "Round smooth gripping surface"
+    ],
+    "variation": [
+      "Wall-mounted or freestanding structures",
+      "Different heights and finishes"
+    ]
+  },
+  {
+    "class_name": "hourglass",
+    "global": [
+      "Two bulbous chambers joined by narrow waist",
+      "Symmetrical vertical silhouette"
+    ],
+    "local": [
+      "Fine granular material in chambers",
+      "Narrow central passage"
+    ],
+    "variation": [
+      "Different frame materials",
+      "Sand distributed between upper and lower bulbs"
+    ]
+  },
+  {
+    "class_name": "iPod",
+    "global": [
+      "Small portable rectangular electronic device",
+      "Compact flat body with screen"
+    ],
+    "local": [
+      "Circular click wheel on classic models",
+      "Small display and connector opening"
+    ],
+    "variation": [
+      "Click-wheel and touchscreen generations",
+      "Different body colors and dimensions"
+    ]
+  },
+  {
+    "class_name": "lipstick",
+    "global": [
+      "Small cylindrical cosmetic tube",
+      "Colored stick projecting from casing"
+    ],
+    "local": [
+      "Slanted or rounded application tip",
+      "Twisting base and removable cap"
+    ],
+    "variation": [
+      "Red pink brown and other shades",
+      "Extended or retracted cosmetic stick"
+    ]
+  },
+  {
+    "class_name": "miniskirt",
+    "global": [
+      "Short skirt with hem above knee",
+      "Fabric garment fitted around waist"
+    ],
+    "local": [
+      "Waistband and short hemline",
+      "Optional pleats or seams"
+    ],
+    "variation": [
+      "Straight flared and pleated silhouettes",
+      "Different fabrics and patterns"
+    ]
+  },
+  {
+    "class_name": "missile",
+    "global": [
+      "Elongated cylindrical projectile-like object",
+      "Tapered nose and slender body"
+    ],
+    "local": [
+      "Small stabilizing fins in many forms",
+      "Segmented external casing"
+    ],
+    "variation": [
+      "Different nose shapes and lengths",
+      "Plain or marked exterior surfaces"
+    ]
+  },
+  {
+    "class_name": "mixing bowl",
+    "global": [
+      "Broad open rounded vessel",
+      "Deep curved interior with wide rim"
+    ],
+    "local": [
+      "Circular lip",
+      "Rounded lower body or flattened foot"
+    ],
+    "variation": [
+      "Metal glass ceramic or plastic surfaces",
+      "Different capacities and depths"
+    ]
+  },
+  {
+    "class_name": "oboe",
+    "global": [
+      "Long slender dark woodwind instrument",
+      "Narrow cylindrical body with flared lower end"
+    ],
+    "local": [
+      "Multiple silver-colored keys",
+      "Small double reed at upper end"
+    ],
+    "variation": [
+      "Black wood or dark synthetic body",
+      "Different key layouts and visible reed length"
+    ]
+  },
+  {
+    "class_name": "organ",
+    "global": [
+      "Large keyboard instrument with upright console",
+      "Multiple stacked keyboards in many forms"
+    ],
+    "local": [
+      "Rows of stops or controls",
+      "Vertical pipes in pipe-organ forms"
+    ],
+    "variation": [
+      "Pipe and electronic configurations",
+      "Different console and pipe arrangements"
+    ]
+  },
+  {
+    "class_name": "parallel bars",
+    "global": [
+      "Pair of long straight elevated exercise rails",
+      "Two parallel horizontal supports"
+    ],
+    "local": [
+      "Vertical supporting posts",
+      "Rounded gripping surfaces"
+    ],
+    "variation": [
+      "Fixed and adjustable height structures",
+      "Wooden or coated rail surfaces"
+    ]
+  },
+  {
+    "class_name": "pencil box",
+    "global": [
+      "Small elongated container for stationery",
+      "Rectangular or rounded case"
+    ],
+    "local": [
+      "Hinged lid or zipper opening",
+      "Compartments in some designs"
+    ],
+    "variation": [
+      "Rigid plastic metal or soft fabric forms",
+      "Plain and illustrated surfaces"
+    ]
+  },
+  {
+    "class_name": "photocopier",
+    "global": [
+      "Large office machine with rectangular housing",
+      "Boxlike body with stacked sections"
+    ],
+    "local": [
+      "Flat scanning lid or document feeder",
+      "Paper trays and control panel"
+    ],
+    "variation": [
+      "Desktop and floor-standing sizes",
+      "Different panel layouts and feeder shapes"
+    ]
+  },
+  {
+    "class_name": "poncho",
+    "global": [
+      "Loose draped garment with broad cape-like silhouette",
+      "Fabric falling around shoulders"
+    ],
+    "local": [
+      "Central neck opening",
+      "Wide hanging edges or optional hood"
+    ],
+    "variation": [
+      "Rectangular and rounded drapes",
+      "Patterned woven or waterproof materials"
+    ]
+  },
+  {
+    "class_name": "prayer rug",
+    "global": [
+      "Flat rectangular textile mat",
+      "Decorative symmetrical surface pattern"
+    ],
+    "local": [
+      "Border bands and central motif",
+      "Fringed ends in some forms"
+    ],
+    "variation": [
+      "Geometric and floral patterns",
+      "Different colors and woven textures"
+    ]
+  },
+  {
+    "class_name": "reel",
+    "global": [
+      "Round spool-like object with central axis",
+      "Circular flanges around wound material"
+    ],
+    "local": [
+      "Central hub",
+      "Wound line film or thread"
+    ],
+    "variation": [
+      "Open-spoke and solid-flange designs",
+      "Different amounts of wound material"
+    ]
+  },
+  {
+    "class_name": "school bus",
+    "global": [
+      "Long high-bodied passenger vehicle",
+      "Typically yellow exterior in North American forms"
+    ],
+    "local": [
+      "Rows of rectangular side windows",
+      "Large windshield and passenger entrance"
+    ],
+    "variation": [
+      "Short and full-length body designs",
+      "Flat-front and hooded forms"
+    ]
+  },
+  {
+    "class_name": "scoreboard",
+    "global": [
+      "Rectangular display panel with large numerals",
+      "High-contrast arranged information areas"
+    ],
+    "local": [
+      "Number displays and labels",
+      "Rows or sections for scores and time"
+    ],
+    "variation": [
+      "Electronic illuminated and manual forms",
+      "Different display sizes and layouts"
+    ]
+  },
+  {
+    "class_name": "slot",
+    "global": [
+      "Upright machine with front-facing game display",
+      "Rectangular cabinet and decorated panels"
+    ],
+    "local": [
+      "Reel symbols or video display",
+      "Buttons or lever on some models"
+    ],
+    "variation": [
+      "Mechanical reel and video forms",
+      "Different cabinet and display shapes"
+    ]
+  },
+  {
+    "class_name": "snorkel",
+    "global": [
+      "Curved breathing tube with elongated profile",
+      "Narrow tubular body"
+    ],
+    "local": [
+      "Mouthpiece at lower end",
+      "Open or valved upper tip"
+    ],
+    "variation": [
+      "J-shaped and flexible tube designs",
+      "Different mouthpiece and splash-guard shapes"
+    ]
+  },
+  {
+    "class_name": "solar dish",
+    "global": [
+      "Large concave circular reflector",
+      "Parabolic bowl-like profile"
+    ],
+    "local": [
+      "Reflective panels or smooth curved surface",
+      "Central receiver or support arm"
+    ],
+    "variation": [
+      "Single smooth and segmented reflector forms",
+      "Different tilt angles and mounting supports"
+    ]
+  },
+  {
+    "class_name": "spider web",
+    "global": [
+      "Fine network of silken threads",
+      "Often circular radial pattern"
+    ],
+    "local": [
+      "Spokes and concentric capture threads in orb forms",
+      "Thread junctions around central hub"
+    ],
+    "variation": [
+      "Orb sheet and irregular tangled structures",
+      "Dew droplets may reveal thread patterns"
+    ]
+  },
+  {
+    "class_name": "stage",
+    "global": [
+      "Raised broad performance platform",
+      "Open flat surface with surrounding structure"
+    ],
+    "local": [
+      "Platform edge and optional steps",
+      "Curtains or lighting fixtures when present"
+    ],
+    "variation": [
+      "Indoor framed and open-air platform forms",
+      "Different sizes and backdrop arrangements"
+    ]
+  },
+  {
+    "class_name": "tank",
+    "global": [
+      "Heavy tracked armored vehicle",
+      "Low wide angular silhouette"
+    ],
+    "local": [
+      "Continuous tracks",
+      "Turret and protruding barrel in many forms"
+    ],
+    "variation": [
+      "Different armor profiles and turret shapes",
+      "Plain or patterned paint"
+    ]
+  },
+  {
+    "class_name": "theater curtain",
+    "global": [
+      "Large hanging fabric panel",
+      "Broad vertically pleated surface"
+    ],
+    "local": [
+      "Gathered folds along upper support",
+      "Central opening or lower hem"
+    ],
+    "variation": [
+      "Open parted and closed arrangements",
+      "Velvet or other heavy draped fabrics"
+    ]
+  },
+  {
+    "class_name": "tile roof",
+    "global": [
+      "Sloped architectural roof with repeated overlapping tiles",
+      "Regular textured roof surface"
+    ],
+    "local": [
+      "Rows of curved or flat tiles",
+      "Ridge caps along roof peak"
+    ],
+    "variation": [
+      "Terracotta gray or dark tile colors",
+      "Different tile profiles and slope angles"
+    ]
+  },
+  {
+    "class_name": "tobacco shop",
+    "global": [
+      "Retail storefront or interior with product displays",
+      "Compact shop layout with shelves"
+    ],
+    "local": [
+      "Display cases and rows of small packaged goods",
+      "Storefront signs or counters"
+    ],
+    "variation": [
+      "Different shelf and counter arrangements",
+      "Traditional and modern shopfront designs"
+    ]
+  },
+  {
+    "class_name": "unicycle",
+    "global": [
+      "Single-wheeled cycle with narrow upright silhouette",
+      "One wheel beneath saddle"
+    ],
+    "local": [
+      "Pedals attached to central wheel hub",
+      "Seat post and small saddle"
+    ],
+    "variation": [
+      "Different wheel diameters",
+      "Short and extended seat-post designs"
+    ]
+  },
+  {
+    "class_name": "upright",
+    "global": [
+      "Tall keyboard instrument in vertical cabinet",
+      "Rectangular wooden body"
+    ],
+    "local": [
+      "Horizontal row of black and white keys",
+      "Pedals near floor and closed front panel"
+    ],
+    "variation": [
+      "Dark polished or lighter wooden finishes",
+      "Open and closed keyboard covers"
+    ]
+  },
+  {
+    "class_name": "vase",
+    "global": [
+      "Hollow decorative vessel with upright silhouette",
+      "Rounded elongated or flared body"
+    ],
+    "local": [
+      "Opening at top",
+      "Narrow neck or wide lip depending on form"
+    ],
+    "variation": [
+      "Glass ceramic and metal surfaces",
+      "Tall narrow or broad rounded shapes"
+    ]
+  },
+  {
+    "class_name": "wok",
+    "global": [
+      "Wide round cooking vessel with deep sloping sides",
+      "Bowl-like curved base"
+    ],
+    "local": [
+      "Long handle or paired loop handles",
+      "Broad circular rim"
+    ],
+    "variation": [
+      "Round-bottom and flat-bottom forms",
+      "Dark seasoned or reflective metal surface"
+    ]
+  },
+  {
+    "class_name": "worm fence",
+    "global": [
+      "Low zigzag wooden fence",
+      "Repeated angled sections made of rails"
+    ],
+    "local": [
+      "Horizontal stacked split rails",
+      "Interlocking corners without continuous straight posts"
+    ],
+    "variation": [
+      "Weathered or freshly cut wood",
+      "Different rail heights and zigzag angles"
+    ]
+  },
+  {
+    "class_name": "yawl",
+    "global": [
+      "Sailing boat with two unequal masts",
+      "Elongated hull and triangular sails"
+    ],
+    "local": [
+      "Small aft mizzen mast behind steering position",
+      "Taller mainmast and rigging"
+    ],
+    "variation": [
+      "Different hull finishes and sail configurations",
+      "Sails raised or furled"
+    ]
+  },
+  {
+    "class_name": "street sign",
+    "global": [
+      "Mounted flat sign panel",
+      "Rectangular or shaped surface with printed markings"
+    ],
+    "local": [
+      "Lettering arrows or symbols",
+      "Support pole or wall attachment"
+    ],
+    "variation": [
+      "Different panel colors and shapes",
+      "Single and multiple sign assemblies"
+    ]
+  },
+  {
+    "class_name": "consomme",
+    "global": [
+      "Clear translucent soup",
+      "Light amber to brown liquid in serving vessel"
+    ],
+    "local": [
+      "Smooth liquid surface",
+      "Small garnishes in some servings"
+    ],
+    "variation": [
+      "Pale golden or deeper amber broth",
+      "Plain and lightly garnished presentations"
+    ]
+  },
+  {
+    "class_name": "trifle",
+    "global": [
+      "Layered dessert with soft colorful strata",
+      "Often served in transparent bowl"
+    ],
+    "local": [
+      "Layers of cake custard fruit and cream",
+      "Cream or fruit garnish on top"
+    ],
+    "variation": [
+      "Different fruit colors and layer thicknesses",
+      "Individual cups or large serving dishes"
+    ]
+  },
+  {
+    "class_name": "hotdog",
+    "global": [
+      "Long cooked sausage in split bread roll",
+      "Elongated sandwich-like shape"
+    ],
+    "local": [
+      "Sausage visible along center",
+      "Condiments or toppings on exposed surface"
+    ],
+    "variation": [
+      "Plain and heavily topped forms",
+      "Different bun and sausage sizes"
+    ]
+  },
+  {
+    "class_name": "orange",
+    "global": [
+      "Round citrus fruit with textured peel",
+      "Compact bright orange or greenish-orange body"
+    ],
+    "local": [
+      "Fine rind pores",
+      "Segmented interior when cut"
+    ],
+    "variation": [
+      "Different peel shades and fruit sizes",
+      "Whole peeled or sliced forms"
+    ]
+  },
+  {
+    "class_name": "cliff",
+    "global": [
+      "Steep exposed rock or earth face",
+      "Abrupt vertical or near-vertical landform"
+    ],
+    "local": [
+      "Rock layers cracks and ledges",
+      "Sharp upper edge above slope"
+    ],
+    "variation": [
+      "Smooth layered or jagged rock faces",
+      "Different rock colors and erosion patterns"
+    ]
+  },
+  {
+    "class_name": "coral reef",
+    "global": [
+      "Complex underwater rocky biological structure",
+      "Dense branching or rounded formations"
+    ],
+    "local": [
+      "Branching fingerlike and plate-like coral shapes",
+      "Textured surfaces with small repeated polyps"
+    ],
+    "variation": [
+      "Different growth forms and colors",
+      "Healthy colorful or pale bleached areas"
+    ]
+  },
+  {
+    "class_name": "bolete",
+    "global": [
+      "Fleshy mushroom with convex cap and thick stem",
+      "Robust rounded fruiting body"
+    ],
+    "local": [
+      "Spongy pore surface beneath cap rather than gills",
+      "Stout stem with varied surface pattern"
+    ],
+    "variation": [
+      "Brown red or pale cap colors",
+      "Young convex or older flattened caps"
+    ]
+  },
+  {
+    "class_name": "ear",
+    "global": [
+      "Visible external human auditory organ",
+      "Curved cartilage outline beside head"
+    ],
+    "local": [
+      "Outer helix ridge and central concha",
+      "Soft rounded earlobe"
+    ],
+    "variation": [
+      "Attached or free earlobes",
+      "Shape and prominence vary among individuals"
+    ]
+  }
+]
