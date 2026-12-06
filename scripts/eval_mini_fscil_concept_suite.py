@@ -186,14 +186,16 @@ def run(ds,args):
     torch.save({m:n.state_dict() for m,n in nets.items()},out/"models.pt")
     write_csv(out/"training.csv",logs)
     rows=[];preds={};diags=[];selections=[]
+    st=None;global_bank=None
     for session,end in enumerate(ENDS):
         lo=ENDS[session-1] if session else 0
-        if session:
-            A.extend([aff(x,D,mi) for x in S[lo:end]])
-            TA=torch.cat((TA,aff(T[lo:end],D,mt)))
-        # Store only derived class stats/banks across sessions in real use;
-        # this frozen simulation recomputes independently for equality.
-        st=stats(S[:end],A,T[:end],TA,D)
+        ss=S[lo:end];aa=A if session==0 else [aff(x,D,mi) for x in ss]
+        tt=T[lo:end];ta=TA if session==0 else aff(tt,D,mt)
+        new=stats(ss,aa,tt,ta,D)
+        st=new if st is None else {key:torch.cat((st[key],new[key]),0) for key in new}
+        vp=torch.stack([unit(torch.cat((x,weighted_norm(a)),1)).mean(0) for x,a in zip(ss,aa)])
+        gp=unit(unit(vp)+unit(torch.cat((tt,weighted_norm(ta)),1)))
+        global_bank=gp if global_bank is None else torch.cat((global_bank,gp),0)
         q=torch.cat(Q[:end]);qa=aff(q,D,mi)
         y=np.repeat(np.arange(end),[len(x) for x in Q[:end]])
         banks={k:pick(st,D,k,args.k) for k in ("LOCAL_V","LOCAL_T","LOCAL_VT","LOCAL_PGA")}
@@ -203,7 +205,7 @@ def run(ds,args):
                     pga_rank=int(st["rank"][c]),atoms=json.dumps(b["ix"][c].cpu().tolist())))
         for m in METHODS:
             if m=="NATIVE_FIXED":s=q@st["native"].T;detail={}
-            elif m=="GLOBAL":s=original_global(q,qa,S[:end],A,T[:end],TA);detail={}
+            elif m=="GLOBAL":s=unit(torch.cat((q,weighted_norm(qa)),1))@global_bank.T;detail={}
             else:
                 b=banks[m] if m in banks else banks["LOCAL_PGA"]
                 chunks=[];dd=[]
