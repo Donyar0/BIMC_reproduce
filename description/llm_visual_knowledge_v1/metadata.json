@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "generator": "ChatGPT (GPT-6.2), directly authored candidate phrases",
+  "source": "Donyar0/BIMC_reproduce, feature/bimc-modular, datasets/{dataset}.py CLASSES",
+  "scope": "class-name-only external candidate knowledge; no images, test labels, support statistics, or cross-class comparisons used",
+  "generation_protocol": "All class names were available while preparing this offline artifact. Do not claim strict unknown-future-class generation. Gate access by actual arrival in FSCIL; no joint fitting on future class entries.",
+  "quality": "Not independently verified against species references or images. Descriptions are candidates, not ground truth. Two entries per group, no padding to eight.",
+  "datasets": {
+    "cifar100": {
+      "classes": 100,
+      "global": 200,
+      "local": 200,
+      "variation": 200,
+      "total_phrases": 600,
+      "sha256": "cbac9384b7781b9076c3ba8ababd5947ee70e07e20450e03b9f35add7283d30c",
+      "class_names_sha256": "60ae3a3ac1355fcfec19c0ea3cb5fde15203ecf3b537cabcf6d5d54688ee9a4d",
+      "min_phrase_words": 2,
+      "max_phrase_words": 9
+    },
+    "cub200": {
+      "classes": 200,
+      "global": 400,
+      "local": 400,
+      "variation": 400,
+      "total_phrases": 1200,
+      "sha256": "ad5db675fa33b11e556e1367cde4c96bf83d624a13bdc766df83969d8dc849ef",
+      "class_names_sha256": "a7bc058a7a945cf89221675f67c827cf0284f29b265ea2fe42c83586e9e0b3e3",
+      "min_phrase_words": 2,
+      "max_phrase_words": 11
+    },
+    "miniimagenet": {
+      "classes": 100,
+      "global": 200,
+      "local": 200,
+      "variation": 200,
+      "total_phrases": 600,
+      "sha256": "34a9c62f20e78446a753c3fd1840db4ca8f2e421b04bd371fae129bd7369a49b",
+      "class_names_sha256": "662379b3d296e9def8d206dcb460e999032ec7e4614b0377d9e15fed730be5d9",
+      "min_phrase_words": 2,
+      "max_phrase_words": 9
+    }
+  }
+}
