@@ -170,9 +170,13 @@ def run(dataset,args):
     write_csv(out/'visual_training.csv',vl)
     np.savez_compressed(out/'visual_map.npz',B=V.cpu().numpy())
     relaxed=copy.copy(args);relaxed.penalty=args.penalty*RELAX_RATIO
+    # Smaller L1 penalty can require more iterations. Keep the same gap tolerance
+    # and original solver/checkpoint settings; only extend the relaxed solve budget.
+    relaxed.max_iter=max(args.max_iter,args.relaxed_max_iter)
+    print(dataset,'relaxed solver',dict(penalty=relaxed.penalty,max_iter=relaxed.max_iter,tol=relaxed.tol),flush=True)
     info=dict(dataset=dataset,seed=args.seed,args=vars(args),feature_fingerprint=fp,
         complete=False,task_classes=[t.tolist() for t in tasks],support_counts=[len(ix) for ix in picked],
-        h3_source=str(source),relaxed_penalty=relaxed.penalty,refine_steps=REFINE_STEPS,
+        h3_source=str(source),relaxed_penalty=relaxed.penalty,relaxed_max_iter=relaxed.max_iter,refine_steps=REFINE_STEPS,
         note='I2/I3 exact per-image common count=min(H0,H3); I5/I6 exact common count=min(relaxed,H3). Retain largest nonnegative raw coefficients then normalize with original D. Relaxed penalty pre-fixed at lambda/4, not tuned; actual count matched using paired truncation. Count-matched arms depend on both encodings of each input, not test labels, and are diagnostic only. H3 reused unchanged; no sparse retraining. V0 centered visual features; V1 same 512x512 parameter count, epochs, batch size, lr, prototype CE with raw L2 fidelity but no coefficient sparsity loss. Visual adapter controls capacity but not identical hypothesis class or regularization. M2 refit per concept representation. No pseudo tasks, test fitting, replay or new modules.')
     (out/'metadata.json').write_text(json.dumps(info,indent=2))
     rows=[];cohorts=[];preds={};summary=[];training=[];sparse_rows=[];diags={}
@@ -310,6 +314,7 @@ if __name__=='__main__':
     p.add_argument('--source-root',default='output/splice_fscil_m1_classification')
     p.add_argument('--vocab-size',type=int,default=10000);p.add_argument('--penalty',type=float,default=.025)
     p.add_argument('--decomp-batch',type=int,default=128);p.add_argument('--max-iter',type=int,default=6000)
+    p.add_argument('--relaxed-max-iter',type=int,default=24000,help='Only the relaxed LASSO control: maximum FISTA iterations; same strict tolerance')
     p.add_argument('--tol',type=float,default=.01);p.add_argument('--steps',type=int,default=80)
     p.add_argument('--lr',type=float,default=.01);p.add_argument('--temperature',type=float,default=20.)
     p.add_argument('--reg',type=float,default=.1);p.add_argument('--self-test',action='store_true')
@@ -317,7 +322,7 @@ if __name__=='__main__':
     if args.self_test:self_test()
     else:
         if args.dataset=='all' and args.data_root:p.error('--data-root requires one dataset')
-        if min(args.steps,args.lr,args.temperature,args.penalty,args.max_iter,args.tol,args.batch,args.decomp_batch)<=0 or args.reg<0:p.error('Invalid hyperparameters')
+        if min(args.steps,args.lr,args.temperature,args.penalty,args.max_iter,args.relaxed_max_iter,args.tol,args.batch,args.decomp_batch)<=0 or args.reg<0:p.error('Invalid hyperparameters')
         results=[]
         for ds in DATASETS if args.dataset=='all' else [args.dataset]:results.extend(run(ds,args))
         path=Path(args.output)/f'summary_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S_%f}.csv'
