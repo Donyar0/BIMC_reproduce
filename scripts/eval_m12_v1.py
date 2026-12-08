@@ -296,6 +296,14 @@ def fit_geometry(D,D0,a,b,labels,history,lo,mu,t,args,session,name):
     print("GEOMETRY",name,session,diag,flush=True)
     return best,diag
 
+def fit_shared_m1(net,x,y,old,t,args,session):
+    # Explicit adapter for eval_m1_v1.fit. All M12 arms share the E2
+    # objective, with history penalty disabled; M2 owns history protection.
+    fit_args=argparse.Namespace(scale=args.scale,prior=args.prior,lr=args.lr,
+        base_steps=args.base_steps,inc_steps=args.inc_steps,
+        history_weight=0.0,history_eps=0.0,prompt_lr=args.lr)
+    return fit(net,x,y,old,t,None,None,False,fit_args,session,"E2_SHARED")
+
 def append(bank,key,value):
     bank[key]=value.detach() if key not in bank else torch.cat([bank[key],value.detach()])
 
@@ -369,7 +377,7 @@ def run(ds,args):
         mu=means(v,yy-lo,end-lo)
         # Same E2 M1 fit and parameters as V1, once per actual session.
         net=Explicit(t,desc-t[:,None],args.response_radius)
-        p,_,ls,_,_=fit(net,v,yy,bank.get("E0"),t,None,None,False,args,session,"E2_SHARED")
+        p,_,ls,_,_=fit_shared_m1(net,v,yy,bank.get("E0"),t,args,session)
         w=net.w.detach()
         torch.save(w.cpu(),out/f"m1_weights_s{session}.pt")
         del net
@@ -448,7 +456,8 @@ def self_test():
     torch.manual_seed(71)
     args=SimpleNamespace(evidence_temp=.1,min_sv_ratio=1e-4,seed=1,train_batch=8,device="cpu",k5_radius=.25,
         rotate_atoms=12,geo_rank=4,geo_lr=.02,geo_steps=8,geo_base_budget=.25,geo_inc_budget=.12,
-        geo_total_angle=.35,geo_prior=20.,geo_history=1.,scale=20.)
+        geo_total_angle=.35,geo_prior=20.,geo_history=1.,scale=20.,
+        prior=20.,lr=.03,base_steps=3,inc_steps=3,response_radius=.5)
     D=unit(torch.randn(32,12))
     bad=torch.randn(1024,512);bad[:,-3:]*=1e-5;bad=unit(bad)
     good,sem,ci=complete_reference(bad,256,.01)
@@ -464,8 +473,21 @@ def self_test():
     g=x.numpy();c=(torch.randn(20,49,12)*.01).numpy()
     _,v,a=visual_codes(g,c,ref,args)
     exact_check(v,a,D)
-    p,b=text_codes(t,desc,torch.randn(4,6)*.1,ref,.5)
+    # Exercise the same shared M1 training interface used by run(), rather
+    # than testing only algebra with random weights.
+    labels=torch.arange(4).repeat_interleave(5)
+    net=Explicit(t,desc-t[:,None],args.response_radius)
+    m1p,_,m1log,_,_=fit_shared_m1(net,v,labels,None,t,args,0)
+    p,b=text_codes(t,desc,net.w.detach(),ref,args.response_radius)
+    torch.testing.assert_close(p,m1p,atol=2e-6,rtol=2e-6)
     exact_check(p,b,D)
+    assert all(row["history"]==0.0 for row in m1log)
+    # API contract with a nonempty old classifier bank; synthetic tensors
+    # only, not simulated incremental training or a benchmark.
+    net2=Explicit(t[2:],desc[2:]-t[2:,None],args.response_radius)
+    p2,_,ls2,_,_=fit_shared_m1(net2,v[10:],labels[10:],p[:2],t[2:],args,1)
+    assert torch.isfinite(p2).all() and all(row["history"]==0.0 for row in ls2)
+    print("PASS shared M1 fit interface, E2 objective and historical bank",flush=True)
     for k in a:
         Q,rank=protected_basis(D,b[k],2,v[:2],p[2:],4,len(D)-args.rotate_atoms)
         R,_=cayley(torch.full((Q.shape[1]*(Q.shape[1]-1)//2,),.07),Q.shape[1],.2)
@@ -477,6 +499,12 @@ def self_test():
     _,dg=fit_geometry(D,D,a["evidence"],b["evidence"],torch.arange(4).repeat_interleave(5),
         None,0,v[:4],p,args,0,"self_test")
     assert dg["objective_after"]<=dg["objective_before"]+1e-7
+    # Exercise the actual nonempty-history geometry objective too.
+    history=means(a["evidence"][:10],labels[:10],2)
+    _,dg2=fit_geometry(D,D,a["evidence"][10:],b["evidence"],labels[10:],
+        history,2,v[10:12],p[2:],args,1,"self_test_history")
+    if dg2["objective_before"] is not None:
+        assert dg2["objective_after"]<=dg2["objective_before"]+1e-7
     print("PASS: exact coding, K5 and text composition, unit atoms, old raw score invariance, geometry optimization")
 
 if __name__=="__main__":
