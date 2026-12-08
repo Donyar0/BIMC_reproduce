@@ -269,8 +269,20 @@ def run(ds,args):
     model=load_clip_to_cpu(cfg).float().eval().requires_grad_(False).to(args.device)
     out=Path(args.output)/ds/f"{args.split}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S_%f}"
     out.mkdir(parents=True)
-    git=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
-    meta=dict(dataset=ds,args=vars(args),ends=ends,git=git,knowledge_sha256=khash,complete=False,
+    # Git metadata is optional: worktrees, copied scripts and exported repos
+    # may not expose a usable .git directory. Never abort training for this.
+    git=None
+    for directory in (Path.cwd(),Path(__file__).resolve().parents[1]):
+        try:
+            git=subprocess.check_output(
+                ["git","rev-parse","HEAD"],cwd=directory,text=True,
+                stderr=subprocess.DEVNULL).strip()
+            break
+        except (OSError,subprocess.CalledProcessError):
+            continue
+    if git is None:
+        print("WARNING: Git commit unavailable; continuing with script SHA256",flush=True)
+    meta=dict(dataset=ds,args=vars(args),ends=ends,git=git,knowledge_sha256=khash,script_sha256=digest(Path(__file__).resolve()),complete=False,
         note="Real FSCIL; V2 LLM vocabulary base-name checked but non-blind generation provenance; six descriptions preauthored using known class names and used only at arrival. M1 TEXT classifiers except REF. No M2. Visual K5 fixed; visual codes are on-demand interface, sampled support diagnostics only. E5 ordinary knowledge-preserving prompt baseline, not explicit concept optimization.")
     (out/"metadata.json").write_text(json.dumps(meta,indent=2))
     banks={};codes={};rows=[];train=[];timings=[];solver=[];preds={}
