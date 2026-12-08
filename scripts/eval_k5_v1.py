@@ -4,9 +4,12 @@ E3 native contribution directions with uniform amplitude, E4 native
 directions and amplitudes. E2/E3/E4 matched total mass, shared scalar
 gate structure and training protocol. No simulation, replay, KL or M2.
 """
-import argparse,hashlib,json,subprocess,time
+import argparse,hashlib,json,subprocess,time,sys
 from pathlib import Path
 from datetime import datetime
+
+# Direct execution sets sys.path[0] to scripts/, not the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import torch
 from torch import nn
