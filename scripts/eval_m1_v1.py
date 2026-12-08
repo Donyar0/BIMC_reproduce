@@ -127,18 +127,19 @@ class Encoder:
         self.D=D;self.l1=args.l1;self.l2=args.l2;self.steps=args.code_steps
         self.tol=args.code_tol;self.batch=args.code_batch
         self.L=float(torch.linalg.eigvalsh(D.T@D)[-1])+self.l2+1e-6
+        # Strongly convex accelerated proximal gradient; L2 gives mu=l2.
+        self.beta=(self.L**.5-self.l2**.5)/(self.L**.5+self.l2**.5)
     @torch.no_grad()
     def __call__(self,x):
         all_h=[];all_err=[];all_kkt=[];iterations=[]
         for z in x.split(self.batch):
-            h=z.new_zeros(len(z),len(self.D));y=h.clone();q=1.
+            h=z.new_zeros(len(z),len(self.D));y=h.clone()
             target=z@self.D.T
             for step in range(1,self.steps+1):
                 grad=(y@self.D)@self.D.T-target+self.l2*y
                 u=y-grad/self.L
                 new=u.sign()*(u.abs()-self.l1/self.L).clamp_min(0)
-                nq=(1+(1+4*q*q)**.5)/2
-                y=new+((q-1)/nq)*(new-h);h=new;q=nq
+                y=new+self.beta*(new-h);h=new
                 if step%25==0 or step==self.steps:
                     g=(h@self.D)@self.D.T-target+self.l2*h
                     kkt=torch.where(h.abs()>1e-7,(g+self.l1*h.sign()).abs(),(g.abs()-self.l1).clamp_min(0)).amax(1)
@@ -150,7 +151,7 @@ class Encoder:
             kkt_mean=float(kkt.mean()),kkt_max=float(kkt.max()),
             converged_pct=float((kkt<=self.tol).float().mean()*100),
             active_mean=float((h.abs()>1e-7).sum(1).float().mean()),iterations_max=max(iterations))
-        if not torch.isfinite(h).all() or stats["kkt_max"]>max(.02,10*self.tol):
+        if not torch.isfinite(h).all() or not torch.isfinite(kkt).all() or stats["kkt_max"]>self.tol:
             raise RuntimeError("Elastic Net inadequate convergence: "+str(stats))
         return h,stats
 
@@ -282,7 +283,7 @@ def run(ds,args):
             continue
     if git is None:
         print("WARNING: Git commit unavailable; continuing with script SHA256",flush=True)
-    meta=dict(dataset=ds,args=vars(args),ends=ends,git=git,knowledge_sha256=khash,script_sha256=digest(Path(__file__).resolve()),complete=False,
+    meta=dict(dataset=ds,args=vars(args),ends=ends,git=git,knowledge_sha256=khash,script_sha256=digest(Path(__file__).resolve()),encoder_solver="strongly_convex_apg_v2",complete=False,
         note="Real FSCIL; V2 LLM vocabulary base-name checked but non-blind generation provenance; six descriptions preauthored using known class names and used only at arrival. M1 TEXT classifiers except REF. No M2. Visual K5 fixed; visual codes are on-demand interface, sampled support diagnostics only. E5 ordinary knowledge-preserving prompt baseline, not explicit concept optimization.")
     (out/"metadata.json").write_text(json.dumps(meta,indent=2))
     banks={};codes={};rows=[];train=[];timings=[];solver=[];preds={}
@@ -372,7 +373,7 @@ def run(ds,args):
         print(ds,session,{r["method"]:round(r["acc"],3) for r in rows if r["session"]==session},flush=True)
         torch.save(dict(text={k:v.cpu() for k,v in banks.items()},responses={k:v.cpu() for k,v in codes.items()},
             historical_mean=mu_old.cpu(),historical_radius=r_old.cpu(),
-            encoder=dict(l1=args.l1,l2=args.l2,steps=args.code_steps,tol=args.code_tol),
+            encoder=dict(l1=args.l1,l2=args.l2,steps=args.code_steps,tol=args.code_tol,solver="strongly_convex_apg_v2"),
             note="D stored as rows. Responses normalized consistently with M1 explicit text features. Only class statistics and text responses; no individual historical image responses."),
             out/"m2_interface.pt")
     summary=[]
@@ -397,7 +398,14 @@ def self_test():
     D=unit(torch.randn(24,8));x=unit(torch.randn(12,8));t=unit(torch.randn(3,8))
     desc=unit(torch.randn(3,6,8));enc=Encoder(D,args)
     h,stat=enc(torch.cat([t,desc.flatten(0,1)]))
-    assert stat["kkt_max"]<=.002
+    assert stat["kkt_max"]<=args.code_tol
+    # Ill-conditioned correlated atoms: test solver, not incremental training.
+    Dc=unit(torch.randn(1,64)+.04*torch.randn(1024,64))
+    xc=unit(torch.randn(8,64))
+    correlated_args=SimpleNamespace(l1=args.l1,l2=args.l2,code_steps=4000,code_tol=args.code_tol,code_batch=8)
+    _,cs=Encoder(Dc,correlated_args)(xc)
+    assert cs["converged_pct"]==100.0
+    print("PASS: correlated dictionary strict KKT",cs["kkt_max"],flush=True)
     b0=h[:3];H=h[3:].reshape(3,6,-1)-b0[:,None]
     net=Explicit(t,H@D,.5,b0,H)
     p,b=net();torch.testing.assert_close(p,t);torch.testing.assert_close(b,b0)
@@ -437,7 +445,7 @@ if __name__=="__main__":
     p.add_argument("--generic-pool",type=int,default=10000);p.add_argument("--atoms",type=int,default=1024)
     p.add_argument("--llm-atoms",type=int,default=256);p.add_argument("--dedup",type=float,default=.98)
     p.add_argument("--l1",type=float,default=.025);p.add_argument("--l2",type=float,default=.1)
-    p.add_argument("--code-steps",type=int,default=400);p.add_argument("--code-tol",type=float,default=.001)
+    p.add_argument("--code-steps",type=int,default=4000);p.add_argument("--code-tol",type=float,default=.001)
     p.add_argument("--code-batch",type=int,default=128)
     p.add_argument("--k5-radius",type=float,default=.25);p.add_argument("--response-radius",type=float,default=.5)
     p.add_argument("--scale",type=float,default=20.);p.add_argument("--prior",type=float,default=20.)
