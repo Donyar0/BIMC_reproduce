@@ -2,7 +2,7 @@
 Base scoring common; relation adaptation starts at first real increment.
 No simulated tasks, historical support replay or test-time fitting.
 """
-import argparse, csv, hashlib, json, math, subprocess, sys, time
+import argparse, csv, hashlib, json, math, sys, time
 from datetime import datetime
 from pathlib import Path
 import numpy as np
@@ -234,7 +234,7 @@ def run(ds,args):
     cache=Path(args.cache_dir)/ds/(fingerprint(dm,cfg)+'_k5_last_contrib_sum2_v1'); model=load_clip_to_cpu(cfg).float().eval().requires_grad_(False).to(args.device)
     out=Path(args.output)/ds/f'{args.split}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S_%f}'; out.mkdir(parents=True); start=time.monotonic()
     args.denom=math.sqrt(base*6)
-    meta=dict(dataset=ds,args=vars(args).copy(),ends=ends,git=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),knowledge_sha256=khash,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),complete=False,note='Base M1 common, M2 incremental only. E2 text anchor shared across arms. LOO visual prototype/evidence, not LOO text fit or independent validation. Old mean proxy constraint relative to the current zero-update classifier, tolerance 1e-6; not a guarantee across sessions. No old support replay. Fixed-evidence control equal parameter count and same max feature-shift cap, not guaranteed equal actual shifts. Original Gram change is not attribution of total logits. Descriptions encoded on arrival, preauthored with class names available.')
+    meta=dict(dataset=ds,args=vars(args).copy(),ends=ends,knowledge_sha256=khash,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),complete=False,note='Base M1 common, M2 incremental only. E2 text anchor shared across arms. LOO visual prototype/evidence, not LOO text fit or independent validation. Old mean proxy constraint relative to the current zero-update classifier, tolerance 1e-6; not a guarantee across sessions. No old support replay. Fixed-evidence control equal parameter count and same max feature-shift cap, not guaranteed equal actual shifts. Original Gram change is not attribution of total logits. Descriptions encoded on arrival, preauthored with class names available.')
     (out/'metadata.json').write_text(json.dumps(meta,indent=2)); states={}; hist=None; pure=None; refs={}; rows=[]; logs=[]; queries=[]; qy=[]; qids=[]; preds={}
     for session,end in enumerate(ends):
         lo=ends[session-1] if session else 0; c=end-lo; ids=np.concatenate([indices[f'support_{j}'] for j in range(lo,end)])
