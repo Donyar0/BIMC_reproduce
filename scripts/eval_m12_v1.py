@@ -71,9 +71,34 @@ def build_reference(model,ds,names,t,desc,g,c,args,out):
     (out/"dictionary.json").write_text(json.dumps(info,indent=2,ensure_ascii=False))
     return D
 
+@torch.no_grad()
+def complete_reference(D,rotate_atoms,ratio):
+    # Add only weak right-singular directions as fixed numerical anchors.
+    # Original semantic directions are untouched; last rotate_atoms stay last.
+    _,s,Vh=torch.linalg.svd(D.double(),full_matrices=False)
+    if len(s)!=D.shape[1] or not torch.isfinite(s).all():
+        raise ValueError("Invalid reference spectrum")
+    target=ratio*max(float(s[0]),1.)
+    if target>1:raise ValueError("Completion target exceeds unit anchor strength")
+    weak=s<target
+    extra=Vh[weak].to(D.dtype)
+    cut=len(D)-rotate_atoms
+    full=torch.cat([D[:cut],extra,D[cut:]],0)
+    semantic=torch.cat([torch.arange(cut,device=D.device),
+        torch.arange(cut+len(extra),len(full),device=D.device)])
+    s2=torch.linalg.svdvals(full.double())
+    info=dict(added=len(extra),old_min=float(s[-1]),old_max=float(s[0]),
+        old_ratio=float(s[-1]/s[0]),new_min=float(s2[-1]),new_max=float(s2[0]),
+        new_ratio=float(s2[-1]/s2[0]),target_ratio=ratio)
+    if info["new_ratio"]<ratio*(1-1e-5):
+        raise RuntimeError("Reference completion failed: "+str(info))
+    return full,semantic,info
+
 class Reference:
-    def __init__(self,D,args):
+    def __init__(self,D,args,semantic_indices=None):
         self.D=D;self.temp=args.evidence_temp
+        self.semantic_indices=torch.arange(len(D),device=D.device) if semantic_indices is None else semantic_indices
+        self.semantic_D=D[self.semantic_indices]
         # D rows: L=(D^T)^dagger transposed, z@L@D=z.
         U,s,Vh=torch.linalg.svd(D.double(),full_matrices=False)
         if len(s)!=D.shape[1] or float(s[-1]/s[0])<args.min_sv_ratio:
@@ -82,14 +107,18 @@ class Reference:
         err=float((self.L@D-torch.eye(D.shape[1],device=D.device)).abs().max())
         if err>1e-4:raise ValueError("Dual identity error: "+str(err))
         rng=np.random.default_rng(np.random.SeedSequence([args.seed,821]))
-        self.perm=torch.as_tensor(rng.permutation(len(D)),device=D.device,dtype=torch.long)
+        self.perm=torch.arange(len(D),device=D.device)
+        self.perm[self.semantic_indices]=self.semantic_indices[torch.as_tensor(rng.permutation(len(self.semantic_indices)),device=D.device)]
         self.info=dict(sigma_min=float(s[-1]),sigma_max=float(s[0]),condition=float(s[0]/s[-1]),identity_error=err)
     def p(self,q):
         shape=q.shape[:-1]
         x=q.reshape(-1,q.shape[-1])
-        proj=x@self.D.T
+        # Numerical completion anchors do not receive semantic evidence or shuffle.
+        proj=x@self.semantic_D.T
         sim=proj.abs()/x.norm(dim=-1,keepdim=True).clamp_min(1e-12)
-        return (torch.softmax(sim/self.temp,dim=-1)*proj).reshape(*shape,len(self.D))
+        p=x.new_zeros(len(x),len(self.D))
+        p[:,self.semantic_indices]=torch.softmax(sim/self.temp,dim=-1)*proj
+        return p.reshape(*shape,len(self.D))
     def null(self,p):
         return p-(p@self.D)@self.L
     def pair(self,z,p):
@@ -307,10 +336,29 @@ def run(ds,args):
         t,desc=text_for(model,dm,knowledge,lo,end,args)
         if session==0:
             D0=build_reference(model,ds,dm.class_names[:base],t,desc,g,c,args,out)
-            ref=Reference(D0,args)
+            D0,semantic,completion=complete_reference(D0,args.rotate_atoms,args.completion_ratio)
+            print("REFERENCE COMPLETION",completion,flush=True)
+            ref=Reference(D0,args,semantic)
             print("REFERENCE",ref.info,flush=True)
             meta["reference"]=ref.info
-            torch.save(dict(D0=D0.cpu(),L=ref.L.cpu(),permutation=ref.perm.cpu()),out/"reference.pt")
+            meta["completion"]=completion
+            dictionary=json.loads((out/"dictionary.json").read_text())
+            dictionary["numerical_completion"]=completion
+            dictionary["semantic_row_indices"]=semantic.cpu().tolist()
+            dictionary["note"]+=" Numerical completion anchors are fixed, nonsemantic, excluded from initial evidence allocation and shuffle."
+            (out/"dictionary.json").write_text(json.dumps(dictionary,indent=2,ensure_ascii=False))
+            torch.save(dict(D0=D0.cpu(),L=ref.L.cpu(),permutation=ref.perm.cpu(),
+                semantic_indices=semantic.cpu()),out/"reference.pt")
+            (out/"metadata.json").write_text(json.dumps(meta,indent=2))
+            if args.preflight:
+                _,vv,aa=visual_codes(g[:16],c[:16],ref,args)
+                errs=exact_check(vv,aa,D0)
+                pp,bb=text_codes(t,desc,t.new_zeros(desc.shape[:2]),ref,args.response_radius)
+                terr=exact_check(pp,bb,D0)
+                meta.update(preflight_pass=True,preflight_visual_errors=errs,preflight_text_errors=terr)
+                (out/"metadata.json").write_text(json.dumps(meta,indent=2))
+                print("PASS REAL REFERENCE PREFLIGHT",ds,errs,terr,flush=True)
+                return []
             geom={k:D0.clone() for k in mapcode}
         _,v,a=visual_codes(g,c,ref,args)
         del g,c
@@ -402,6 +450,15 @@ def self_test():
         rotate_atoms=12,geo_rank=4,geo_lr=.02,geo_steps=8,geo_base_budget=.25,geo_inc_budget=.12,
         geo_total_angle=.35,geo_prior=20.,geo_history=1.,scale=20.)
     D=unit(torch.randn(32,12))
+    bad=torch.randn(1024,512);bad[:,-3:]*=1e-5;bad=unit(bad)
+    good,sem,ci=complete_reference(bad,256,.01)
+    rr=Reference(good,args,sem)
+    assert ci["added"]>=3 and ci["new_ratio"]>=.01*(1-1e-5)
+    torch.testing.assert_close(good[sem],bad)
+    torch.testing.assert_close(good[-256:],bad[-256:])
+    probe=unit(torch.randn(16,512))
+    exact_check(probe,rr.codes(probe),good)
+    print("PASS ill-conditioned 1024x512 reference completion",ci,flush=True)
     ref=Reference(D,args)
     x=unit(torch.randn(20,12));t=unit(torch.randn(4,12));desc=unit(torch.randn(4,6,12))
     g=x.numpy();c=(torch.randn(20,49,12)*.01).numpy()
@@ -446,6 +503,8 @@ if __name__=="__main__":
     p.add_argument("--geo-lr",type=float,default=.02);p.add_argument("--geo-base-budget",type=float,default=.25)
     p.add_argument("--geo-inc-budget",type=float,default=.12);p.add_argument("--geo-total-angle",type=float,default=.35)
     p.add_argument("--geo-prior",type=float,default=20.);p.add_argument("--geo-history",type=float,default=1.)
+    p.add_argument("--completion-ratio",type=float,default=.01)
+    p.add_argument("--preflight",action="store_true",help="Check actual base dictionary and exact codes only; no training or query evaluation")
     p.add_argument("--self-test",action="store_true")
     args=p.parse_args()
     if args.dataset=="all" and args.data_root:p.error("Single dataset required for data-root")
@@ -454,6 +513,7 @@ if __name__=="__main__":
             args.geo_inc_budget,args.geo_total_angle,args.batch,args.train_batch,args.lr,args.scale,args.base_steps,args.inc_steps)>0
             and args.prior>=0 and args.geo_prior>=0 and args.geo_history>=0):
         p.error("Invalid settings")
+    if not (args.min_sv_ratio<=args.completion_ratio<=.02):p.error("Invalid completion ratio")
     if args.self_test:self_test()
     else:
         from eval_clip_failure import DATASETS,write_csv
@@ -461,4 +521,6 @@ if __name__=="__main__":
         torch.manual_seed(args.seed)
         results=[]
         for ds in DATASETS if args.dataset=="all" else [args.dataset]:results.extend(run(ds,args))
-        write_csv(Path(args.output)/f"summary_{args.split}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}.csv",results)
+        if not args.preflight:
+            write_csv(Path(args.output)/f"summary_{args.split}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}.csv",results)
+        else:print("PASS all requested real-reference preflights",flush=True)
