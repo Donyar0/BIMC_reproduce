@@ -244,7 +244,7 @@ def run(ds,args):
             data,labels=dm.train_data,dm.train_targets
         else:
             labels=np.asarray(dm.test_targets);ids=np.flatnonzero((labels>=lo)&(labels<end));data=dm.test_data
-        g,k,y=extract(model,dm,data,labels,ids,args,cache,f"{args.split}_query_s{session}")
+        g,k,c,y=extract_k5(model,dm,data,labels,ids,args,cache,f"{args.split}_query_s{session}")
         transformed,qd=transform(g,k,c,nets,args)
         for m in METHODS:query_bank[m].append(transformed[m].cpu())
         query_y.append(y);query_ids.append(ids)
