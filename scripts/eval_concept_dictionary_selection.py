@@ -80,6 +80,8 @@ def main(args):
     z=features(dm,cfg,args)
     assert np.array_equal(z['train_y'],dm.train_targets)
     assert np.array_equal(z['test_y'],dm.test_targets)
+    if args.protocol=='full':
+        base=ends[-1];ends=[base]
     keep=z['train_y']<base
     x=torch.tensor(z['train'][keep],device=args.device,dtype=torch.float32)
     labels=torch.tensor(z['train_y'][keep],device=args.device,dtype=torch.long)
@@ -87,14 +89,14 @@ def main(args):
     q=torch.tensor(z['test'],dtype=torch.float32)
     y=torch.tensor(z['test_y'],dtype=torch.long)
     del z
-    out=Path(args.output)/args.dataset/f'seed_{args.seed}_{datetime.now():%Y%m%d_%H%M%S_%f}'
+    out=Path(args.output if args.protocol=='base' else args.output+'_full')/args.dataset/f'seed_{args.seed}_{datetime.now():%Y%m%d_%H%M%S_%f}'
     out.mkdir(parents=True)
     meta=dict(args=vars(args),fingerprint=fingerprint(dm,cfg),base=base,ends=ends,complete=False,
-        note='Base-only training, class-name weak pairs, bias-free SAE, equal total dictionary atoms (dual split equally), same per-input top-k. All-class evaluation offline only; no support adaptation yet. Raw reconstructed dot products, no renormalization. Direct code scores have different scale; score MSE not scale invariant.')
+        note=f'Protocol {args.protocol}, training classes {base}, class-name weak pairs, bias-free SAE, equal total dictionary atoms (dual split equally), same per-input top-k. All-class evaluation offline only; no support adaptation yet. Raw reconstructed dot products, no renormalization. Direct code scores have different scale; score MSE not scale invariant.')
     (out/'metadata.json').write_text(json.dumps(meta,indent=2))
     ref=q@t.cpu().T
     rows=evaluate(ref,ref,y,ends,base,'E0')
-    diags=[];scores={'E0':ref.numpy()}
+    diags=[];scores={'E0':ref.numpy()};parts=[]
     for mode,names in [('shared',('E1','E2')),('dual',('E3',)),('aligned',('E4','E5'))]:
         a,b=fit(x,t[:base],labels,args,mode)
         aq,v=readout(a,q.to(args.device));bt,w=readout(b,t)
@@ -111,8 +113,17 @@ def main(args):
         # Reconstructed dot product equals a^T Uv^T Ut b without materializing Gram.
         geom=v@w.T
         variants={names[-1]:geom}
+        if args.protocol=='full':
+            variants[names[-1]+'_norm']=F.normalize(v,dim=1)@F.normalize(w,dim=1).T
         if mode!='dual':
             variants[names[0]]=aq@bt.T
+            if args.protocol=='full':
+                direct=variants[names[0]];cross=geom-direct
+                rival=geom.clone();rival[torch.arange(len(y)),y]=-torch.inf
+                k=rival.argmax(1);ix=torch.arange(len(y))
+                md=direct[ix,y]-direct[ix,k];mc=cross[ix,y]-cross[ix,k]
+                parts.append(dict(mode=mode,matching_margin=float(md.mean()),association_margin=float(mc.mean()),total_margin=float((md+mc).mean()),association_rescue_pct=float(((md<=0)&(md+mc>0)).float().mean()*100),association_harm_pct=float(((md>0)&(md+mc<=0)).float().mean()*100)))
+                variants[names[0]+'_norm']=F.normalize(aq,dim=1)@F.normalize(bt,dim=1).T
             diags.append(dict(mode=mode,modality='paired_codes',group='base_test',
                 overlap=float(((aq[y<base]>0)&(bt[y[y<base]]>0)).sum(1).float().mean())))
         for name,s in variants.items():
@@ -126,6 +137,7 @@ def main(args):
         rr=[r for r in rows if r['method']==name and r['group']=='all']
         summary.append(dict(method=name,final=rr[-1]['accuracy'],avg=float(np.mean([r['accuracy'] for r in rr])),base=rr[0]['accuracy']))
     write_csv(out/'summary.csv',summary)
+    if parts:write_csv(out/'margin_components.csv',parts)
     np.savez_compressed(out/'scores.npz',y=y.numpy(),**scores)
     meta['complete']=True
     (out/'metadata.json').write_text(json.dumps(meta,indent=2))
@@ -143,6 +155,7 @@ def self_test():
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--protocol',choices=['base','full'],default='base')
     p.add_argument('--dataset',choices=['cifar100','cub200','miniimagenet'],default='cifar100')
     p.add_argument('--data-root',default=None)
     p.add_argument('--device',default='cuda:0' if torch.cuda.is_available() else 'cpu')
