@@ -10,6 +10,7 @@ import torch.nn.functional as F
 from torch import nn
 from PIL import Image
 from scipy.stats import spearmanr, mannwhitneyu
+from sklearn.cluster import KMeans
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from scripts.eval_clip_failure import config, features, sample_orders, make_bank, write_csv, DATASETS
 from scripts.eval_mentor_mechanisms import norm
@@ -59,7 +60,7 @@ def summarize(rows,out):
             h=[v for c,v in by.items() if groups[c]=='hard'];e=[v for c,v in by.items() if groups[c]=='easy']
             if not h or not e:continue
             p=float(mannwhitneyu(h,e,alternative='two-sided').pvalue) if len(h)>1 and len(e)>1 else np.nan
-            rho=float(spearmanr(list(by.values()),[rank[c] for c in by]).statistic) if len(by)>3 and np.std(list(by.values()))>0 else np.nan
+            rho=float(spearmanr(list(by.values()),[rank[c] for c in by]).statistic) if len(by)>3 and np.std(list(by.values()))>0 and np.std([rank[c] for c in by])>0 else np.nan
             result.append(dict(experiment=exp,variant=var,metric=key,hard=safe_mean(h),easy=safe_mean(e),difference=safe_mean(h)-safe_mean(e),n_hard=len(h),n_easy=len(e),rho_rank=rho,p=p))
     tests=sorted([r for r in result if np.isfinite(r['p'])],key=lambda r:r['p']);last=1.
     for i in range(len(tests)-1,-1,-1):
@@ -222,6 +223,8 @@ def run(ds,a):
                                 own=yy==c;other=~own;wrong=own&false
                                 add('E13',f'{name}_{shot}_s{session}_{variant}',c,seed,n=int(own.sum()),session=session,
                                     acc=safe_mean(pred[own]==c),false_incoming_rate=float(counts[c]/max(other.sum(),1)),
+                                    incoming_from_novel=float(np.sum((pred==c)&false&(yy>=B))/max(np.sum(other&(yy>=B)),1)),
+                                    incoming_from_base=float(np.sum((pred==c)&false&(yy<B))/max(np.sum(other&(yy<B)),1)),
                                     false_top5_incoming_rate=float(topcounts[c]/max(other.sum(),1)),base_ref_attraction=float(bias[c]),
                                     wrong_to_base=safe_mean(pred[wrong]<B) if c>=B else np.nan,
                                     mean_wrong_best=safe_mean(tmp[own].max(1)))
@@ -254,7 +257,7 @@ def run(ds,a):
             domain='bird' if ds=='cub200' else 'visual category'
             templates={'name':'a photo of a {}.','generic_context':'a photo of the thing called {}.',
                        'domain_context':'a photo of the '+domain+' called {}.','photo_context':'a clear photograph of a {}.'}
-            # Small explicit alias set, report only changed classes separately. No test tuning.
+            # Exploratory aliases inspired by earlier diagnostics; not confirmatory or exhaustive.
             aliases={'geococcyx':'roadrunner','sayornis':'phoebe bird','artic tern':'arctic tern',
                      'whip poor will':'whip-poor-will','chuck will widow':"chuck-will's-widow"} if ds=='cub200' else {}
             if a.alias_json:
@@ -262,12 +265,26 @@ def run(ds,a):
             variants={key:[fmt.format(n) for n in names] for key,fmt in templates.items()}
             variants['alias']=[templates['name'].format(aliases.get(n.lower(),n)) for n in names]
             coverage=[]
+            # Fit two clusters on a fixed equal-size train subset, measure distinct held-out
+            # subcluster matching to text. This is a geometry proxy, not semantic labels.
+            cluster_eval={}
+            count=min(24,min(np.sum(ty==c) for c in range(C)))
+            count=count//2*2
+            for c in range(C):
+                ix=np.random.default_rng(np.random.SeedSequence([a.seed,c,112])).choice(np.flatnonzero(ty==c),count,replace=False)
+                tr,va=x[ix[:count//2]],x[ix[count//2:]]
+                km=KMeans(n_clusters=2,n_init=10,random_state=a.seed).fit(tr)
+                labs=km.predict(va)
+                cluster_eval[c]=(va,labs)
             for key,strings in variants.items():
                 bt,raw=enc_text(strings);s=score(qv,bt);f=(s+vscore)/2
                 for c in range(C):
                     ii=yv==c;u=x[ty==c]
+                    va,labs=cluster_eval[c];m=va@bt[c]
+                    sub=[m[labs==j].mean() for j in (0,1) if np.sum(labs==j)>=2]
                     add('E11',key,c,n=int(ii.sum()),text_acc=safe_mean(s[ii].argmax(1)==c),fusion_acc=safe_mean(f[ii].argmax(1)==c),
                         text_raw_norm=float(raw[c]),prompt_drift=float(1-bt[c]@t[c]),
+                        heldout_subcluster_gap=float(abs(sub[0]-sub[1])) if len(sub)==2 else np.nan,
                         train_match=float(np.mean(u@bt[c])),train_match_std=float(np.std(u@bt[c])),
                         fixed_rival_margin=float(np.mean(u@(bt[c]-bt[fixed[c]]))))
                     if key=='alias' and names[c].lower() in aliases:
@@ -276,7 +293,7 @@ def run(ds,a):
                             name_fusion_acc=safe_mean(((tscore[ii]+vscore[ii])/2).argmax(1)==c))
                     coverage.append(dict(variant=key,class_id=c,class_name=names[c],prompt=strings[c]))
             write_csv(out/'prompt_manifest.csv',coverage)
-            status['E11']='context and limited alias intervention; raw text norm; train match dispersion (not proof of ambiguity or semantic truth)'
+            status['E11']='context and exploratory alias intervention; raw text norm; heldout train subcluster match gap (not proof of ambiguity or semantic truth)'
             print(ds,'E11 done',flush=True)
         # Choose same audit samples for E10/E14; deterministic and class balanced.
         chosen={c:rng.choice(np.flatnonzero((y==c)&audit),min(a.image_per_class,np.sum((y==c)&audit)),replace=False) for c in novel}
@@ -308,7 +325,7 @@ def run(ds,a):
                         variants={'original':im}
                         for key,crop in crops.items():
                             if crop is None:continue
-                            bg=crop.resize(im.size,Image.Resampling.BICUBIC);bg.paste(im.crop(bb),(bb[0],bb[1]));variants[key]=bg
+                            bg=crop.resize(im.size,getattr(Image,'Resampling',Image).BICUBIC);bg.paste(im.crop(bb),(bb[0],bb[1]));variants[key]=bg
                         emb=enc_images(list(variants.values()))
                         for mod,bank in [('visual',bank5),('text',t),('fusion',(bank5+t)/2)]:
                             s=score(emb,bank);p=s.argmax(1);k=other_argmax(s[:1],np.array([c]))[0]
