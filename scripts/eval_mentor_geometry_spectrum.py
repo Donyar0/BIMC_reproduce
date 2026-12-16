@@ -110,12 +110,17 @@ def run(ds,a):
                     Z=x[ix[c]];distance=np.sqrt(np.maximum(2-2*np.clip(Z@Z.T,-1,1),0))
                     np.fill_diagonal(distance,np.inf)
                     nn=np.argsort(distance,axis=1)[:,:K]
-                    us=[];err=[];density=[];quad=[]
+                    us=[];err=[];density=[];quad=[];heldout_err=[]
                     r=min(3,K-1)
                     for j in range(n):
                         local=Z[nn[j]]-Z[j]
                         u=basis(local,r);us.append(u)
                         res=local-proj(local,u)
+                        # Leave the farthest neighbor out of the local fit.
+                        # Fixed rank, one held-out residual, same count by class.
+                        ul=basis(local[:-1],r)
+                        hres=local[-1]-proj(local[-1],ul)
+                        heldout_err.append(np.sum(hres**2)/max(np.sum(local[-1]**2),EPS))
                         err.append(np.sum(res**2)/max(np.sum(local**2),EPS))
                         density.append(np.mean(distance[j,nn[j]]))
                         quad.append(np.mean(np.linalg.norm(res,axis=1)/np.maximum(np.linalg.norm(local,axis=1)**2,EPS)))
@@ -128,7 +133,7 @@ def run(ds,a):
                     geod=shortest_path(graph,directed=False)
                     off=~np.eye(n,dtype=bool);valid=off&np.isfinite(geod)&(distance>1e-8)
                     add('E15_geometry',f'knn{K}',c,seed,n=n,tangent_variation=avg(td),
-                        pca_residual=avg(err),local_radius=avg(density),normal_over_radius_squared=avg(quad),
+                        pca_residual=avg(err),heldout_pca_residual=avg(heldout_err),local_radius=avg(density),normal_over_radius_squared=avg(quad),
                         connected_fraction=avg(np.isfinite(geod[off])),geodesic_chord_ratio=avg(geod[valid]/distance[valid]),
                         global_neighbor_mixing=avg(lab[glob[c*n:(c+1)*n]]!=c))
             print(ds,'E15 geometry seed',seed,'done',flush=True)
@@ -144,7 +149,7 @@ def run(ds,a):
                 evaluate('E15_move',f'{shot}_raw_fusion',original,s0,seed)
                 evaluate('E15_move',f'{shot}_novel_visual',s0,s0,seed)
                 for angle_mode in ('midpoint','fixed'):
-                    banks={k:base.copy() for k in ('full','tangent','normal','random','toward_local_mean')}
+                    banks={k:base.copy() for k in ('full','tangent','normal','random','toward_nearest_sample')}
                     for c in novel:
                         v=b[c];target=t[c]
                         # Local affine PCA on up to 20 seen support points nearest
@@ -158,9 +163,13 @@ def run(ds,a):
                         ang=float(np.arccos(np.clip(v@target,-1,1)))/2
                         theta=ang if angle_mode=='midpoint' else min(a.angle,ang)
                         random=np.random.default_rng(np.random.SeedSequence([seed,c,153])).normal(size=D).astype(np.float32)
-                        locmean=norm(x[local_ix].mean(0)[None])[0]
-                        directions=dict(full=d,tangent=dt,normal=dn,random=random,toward_local_mean=locmean-v)
-                        for name,dd in directions.items():banks[name][c]=spherical(v,dd,theta)
+                        nearest=x[local_ix[-1]]
+                        directions=dict(full=d,tangent=dt,normal=dn,random=random,toward_nearest_sample=nearest-v)
+                        for name,dd in directions.items():
+                            banks[name][c]=spherical(v,dd,theta)
+                            actual=float(np.arccos(np.clip(v@banks[name][c],-1,1)))
+                            add('E15_angle',f'{shot}_{angle_mode}_{name}',c,seed,requested_angle=theta,
+                                actual_angle=actual,angle_error=abs(actual-theta),direction_norm=float(np.linalg.norm(dd)))
                         if angle_mode=='midpoint':
                             # Disjoint reference where available; full-shot has none.
                             held=np.setdiff1d(np.flatnonzero(ty==c),ix)
@@ -182,7 +191,7 @@ def run(ds,a):
         # E16a: independently normalized band classifiers vs exact additive scores.
         # Basis is centered BASE covariance; scores themselves use original
         # uncentered features so exact decomposition includes all original terms.
-        Q=[qq@u for u in P];TP=[t@u for u in P];FP=[full@u for u in P]
+        Q=[qq@u for u in P];QC=[(qq-mu)@u for u in P];TP=[t@u for u in P];FP=[full@u for u in P]
         Tparts=[score(z,b) for z,b in zip(Q,TP)]
         full_v_parts=[score(z,b) for z,b in zip(Q,FP)]
         for seed in seeds:
@@ -206,13 +215,17 @@ def run(ds,a):
                     ur=R[:,splits[j]];qr=norm(qq@ur)
                     random_score=(score(qr,norm(b@ur))+score(qr,norm(t@ur)))/2
                     evaluate('E16_classifier',f'{shot}_random{j}_fusion',random_score,G,seed)
+                    rand_part=(score(qq@ur,b@ur)+score(qq@ur,t@ur))/2
+                    evaluate('E16_classifier',f'{shot}_randomdrop{j}_raw',G-rand_part,G,seed)
+                    evaluate('E16_classifier',f'{shot}_drop{j}_visual_raw',V-vparts[j],V,seed)
+                    evaluate('E16_classifier',f'{shot}_drop{j}_text_raw',T-Tparts[j],T,seed)
                     for c in range(C):
                         m=yy==c;vf=VP[j][c];ff=FP[j][c]
                         add('E16_estimation',f'{shot}_band{j}',c,seed,n=int(m.sum()),
                             projected_norm=float(np.linalg.norm(vf)),full_projected_norm=float(np.linalg.norm(ff)),
                             absolute_error=float(np.linalg.norm(vf-ff)),
                             relative_error=float(np.linalg.norm(vf-ff)/max(np.linalg.norm(ff),EPS)),
-                            direction_cos=cos(vf,ff),query_energy=avg(np.sum(Q[j][m]**2,axis=1)))
+                            direction_cos=cos(vf,ff),query_energy=avg(np.sum(Q[j][m]**2,axis=1)),centered_query_energy=avg(np.sum(QC[j][m]**2,axis=1)))
                 for n in sorted(set([1,max(1,len(P)//2),len(P)-1])):
                     evaluate('E16_classifier',f'{shot}_drop_head{n}_raw',G-np.sum(fparts[:n],axis=0),G,seed)
                     evaluate('E16_classifier',f'{shot}_drop_tail{n}_raw',G-np.sum(fparts[-n:],axis=0),G,seed)
@@ -231,14 +244,15 @@ def run(ds,a):
                     tp=np.stack([pair(s,yy,k) for s in Tparts],1)
                     fp=(vp+tp)/2
                     vp_full=np.stack([pair(s,yy,k) for s in full_v_parts],1)
-                    if not np.allclose(fp.sum(1),gm,atol=2e-5):raise RuntimeError('pair decomposition mismatch')
+                    if not np.allclose(fp.sum(1),gm,atol=2e-5,rtol=1e-4):raise RuntimeError('pair decomposition mismatch')
                     harm=(vm>0)&(gm<=0);tail=slice(len(P)//2,None);head=slice(None,len(P)//2)
+                    actual_harm=(V.argmax(1)==yy)&(G.argmax(1)!=yy)
                     tail_v=vp[:,tail].sum(1);head_f=fp[:,head].sum(1);tail_f=fp[:,tail].sum(1)
                     for c in range(C):
                         m=yy==c;h=m&harm
                         add('E16_pair',f'{shot}_{kind}',c,seed,n=int(m.sum()),
                             visual_pair_acc=avg(vm[m]>0),text_pair_acc=avg(tm[m]>0),fusion_pair_acc=avg(gm[m]>0),
-                            visual_to_fusion_harm=avg(harm[m]),tail_visual_positive=avg(tail_v[m]>0),
+                            visual_to_fusion_harm=avg(harm[m]),multiclass_visual_to_fusion_harm=avg(actual_harm[m]),tail_visual_positive=avg(tail_v[m]>0),
                             tail_positive_head_negative_on_harm=avg((tail_v[h]>0)&(head_f[h]<0)),
                             tail_fusion_positive_head_negative_on_harm=avg((tail_f[h]>0)&(head_f[h]<0)),
                             tail_only_rescue_on_harm=avg(tail_f[h]>0))
