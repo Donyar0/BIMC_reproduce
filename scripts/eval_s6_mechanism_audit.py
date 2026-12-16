@@ -53,7 +53,8 @@ def audit_readouts(q,v,t,S,T,ridge,power,tag,score,seed):
     for k in range(3):
         O=np.linalg.qr(rng.standard_normal((len(e),len(e))))[0].astype(np.float32)
         results[f'rotated_{k}']=cos_score((z@O)*w,(b@O)*w,score)
-        results[f'permuted_{k}']=cos_score(Z*w[rng.permutation(len(w))],V*w[rng.permutation(len(w))],score)
+        perm=w[rng.permutation(len(w))]
+        results[f'permuted_{k}']=cos_score(Z*perm,V*perm,score)
     results['reversed']=cos_score(Z*w[::-1],V*w[::-1],score)
     # Diagonal covariance depends on text SVD coordinate basis; tests whether
     # covariance correlations are needed, not a basis-independent operation.
@@ -99,7 +100,7 @@ def run(ds,a):
     out=Path(a.output)/ds;out.mkdir(parents=True,exist_ok=True)
     def score(q,v):
         return (torch.as_tensor(q,dtype=torch.float32,device=device)@torch.as_tensor(v,dtype=torch.float32,device=device).T).cpu().numpy()
-    rows=[];classes=[];pairs=[];bands=[];covrows=[];transfer=[];references=[]
+    rows=[];classes=[];pairs=[];bands=[];covrows=[];transfer=[];references=[];competition=[]
     def metrics(name,s,yy,B,seed,session,mode,ref):
         p=s.argmax(1);ok=p==yy;good=ref.argmax(1)==yy
         ba=acc(ok[yy<B]);na=acc(ok[yy>=B])
@@ -107,6 +108,11 @@ def run(ds,a):
             harmonic=2*ba*na/max(ba+na,EPS) if (yy>=B).any() else np.nan,
             novel_to_base=acc(p[yy>=B]<B),base_to_novel=acc(p[yy<B]>=B),
             rescue=acc(ok[~good]),harm=acc(~ok[good]),gain=acc(ok)-acc(good)))
+        # Keep class-level records for interpretable controls, not every
+        # redundant factorial/rotation replicate. All methods have session rows.
+        if name not in ('matched_identity','S6_exact','full_identity','full_within','span_identity','span_within',
+                        'diff_identity','diff_within','random_identity','random_within','total_cov','diagonal_cov',
+                        'rotated_0','permuted_0','reversed','S6_scale_matched'):return
         for c in np.unique(yy):
             m=yy==c
             classes.append(dict(seed=seed,session=session,method=name,mode=mode,class_id=int(c),cohort='base' if c<B else 'novel',
@@ -152,6 +158,15 @@ def run(ds,a):
             for mode,alpha in [('visual',1.),('equal',.5),('visual80',.8)]:
                 base_score=alpha*ref+(1-alpha)*txt;s6_score=alpha*target+(1-alpha)*txt
                 good=base_score.argmax(1)==yy;ok=s6_score.argmax(1)==yy
+                pred0=base_score.argmax(1);pred1=s6_score.argmax(1)
+                for source,src in [('base',yy<B),('novel',yy>=B)]:
+                    for dest,dst in [('base',pred0<B),('novel',pred0>=B)]:
+                        mm=src&dst&~good
+                        if mm.any():
+                            competition.append(dict(seed=seed,session=session,mode=mode,source=source,baseline_wrong_to=dest,
+                                n=int(mm.sum()),rescued=int((mm&ok).sum()),
+                                rescue_pct=acc(ok[mm]),still_wrong_to_base=acc((pred1<B)[mm&~ok]),
+                                still_wrong_to_novel=acc((pred1>=B)[mm&~ok])))
                 for rival_name,k in [('support_fixed',fixed),('baseline_strongest',strongest(base_score,yy))]:
                     m0=pair_margin(base_score,yy,k);m1=pair_margin(s6_score,yy,k)
                     mp0=np.stack([pair_margin(s,yy,k) for s in refparts],1)
@@ -212,7 +227,7 @@ def run(ds,a):
             print(ds,'seed',seed,'session',session,'identity',round(acc(((ref+txt)/2).argmax(1)==yy),3),
                 'S6',round(acc(((target+txt)/2).argmax(1)==yy),3),flush=True)
             for fn,rr in [('sessions',rows),('class_audit',classes),('pair_margins',pairs),('band_margins',bands),
-                          ('band_geometry',covrows),('transfer_oracle',transfer),('reference_error',references)]:
+                          ('band_geometry',covrows),('transfer_oracle',transfer),('reference_error',references),('competition_errors',competition)]:
                 atomic(out/(fn+'.csv'),rr)
         np.savez_compressed(out/f'support_ids_seed{seed}.npz',**{f'c{c}':j for c,j in enumerate(orders)})
     summary=[]
@@ -228,7 +243,7 @@ def run(ds,a):
     (out/'metadata.json').write_text(json.dumps(dict(args=vars(a),space=tag,ridge=ridge,power=power,session_ends=ends,
         notes=['Exact previous base-selected S6; no parameter search on test.',
         'All methods share support IDs, text scores and query sets.',
-        'Full-space and random-space covariance use same relative ridge/power, not same spectrum; rotated controls match spectrum exactly.',
+        'Full-space and random-space covariance use same relative ridge/power, not same spectrum; rotated and permuted controls match spectrum exactly.',
         'Factorial counterfactual scores may lie outside cosine range, visual-only query norm cannot change ranking.',
         'Band 0 is lowest within-class base covariance eigenvalues, not Fourier frequency.',
         'Test within/between statistics and independent remaining novel train covariance are OFFLINE diagnostics only.',
