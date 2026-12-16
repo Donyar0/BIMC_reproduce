@@ -83,6 +83,40 @@ def choose(A,graph):
     assert np.array_equal(pair_id,pair_id.T)
     return global_id,class_id,pair_id
 
+def refine_class(scores,y,graph,init,sweeps=2):
+    # Strong class-wise control: coordinate ascent on actual balanced
+    # pair accuracy of the symmetric average of endpoint-selected experts.
+    J,N,C=scores.shape
+    edges={};adj=[[] for _ in range(C)]
+    for c,k in zip(*np.where(np.triu(graph,1))):
+        z=scores[:,y==c,:];m=z[:,:,c]-z[:,:,k]
+        zz=scores[:,y==k,:];mm=zz[:,:,k]-zz[:,:,c]
+        u=m[:,None,:]+m[None,:,:];v=mm[:,None,:]+mm[None,:,:]
+        a=(((u>0)+.5*(u==0)).mean(2)+((v>0)+.5*(v==0)).mean(2))/2
+        edges[c,k]=a;adj[c].append(k);adj[k].append(c)
+    cl=init.copy()
+    for _ in range(sweeps):
+        for c in range(C):
+            if not adj[c]:continue
+            merit=np.zeros(J)
+            for k in adj[c]:
+                merit+=edges[c,k][:,cl[k]] if c<k else edges[k,c][cl[k],:]
+            best=int(merit.argmax())
+            if merit[best]>merit[cl[c]]+1e-9:cl[c]=best
+    return cl
+
+def class_pair_accuracy(scores,y,cl):
+    J,N,C=scores.shape
+    Pc=np.empty((C,C),np.float32)
+    for c in range(C):
+        zz=scores[:,y==c,:]
+        one=zz[cl[c],:,c,None]-zz[cl[c]]
+        rival_scores=zz[cl,:,np.arange(C)].T
+        source_scores=zz[cl,:,c].T
+        m=(one+source_scores-rival_scores)/2
+        Pc[c]=((m>0)+.5*(m==0)).mean(0)
+    return (Pc+Pc.T)/2
+
 def predict(scores,candidates,mode,sel,graph=None):
     # Same candidates for all strategies. All-vs-all mean signed margin;
     # no true class input. Antisymmetric pair margins; ties resolved by
@@ -151,7 +185,7 @@ def run(ds,a):
     xx=x[base_train]-x[base_train].mean(0)
     eig,U=np.linalg.eigh(xx.T@xx/max(len(xx)-1,1));U=U[:,::-1].copy()
     bands=np.array_split(np.arange(D),8)
-    rows=[];overall=[];pairs=[];selection_rows=[];session_rows=[];manifest=[]
+    rows=[];overall=[];pairs=[];selection_rows=[];session_rows=[];manifest=[];type_rows=[]
     def add(exp,var,c,seed,**kw):
         rows.append(dict(experiment=exp,variant=var,class_id=int(c),group=groups.get(int(c),'base'),rank_acc=float(rank[c]),seed=int(seed),**kw))
     for seed in seeds:
@@ -242,19 +276,9 @@ def run(ds,a):
                 g,cl,pa=choose(A,graph);g1,cl1,pa1=choose(A1,graph);g2,cl2,pa2=choose(A2,graph)
                 random_pair=np.random.default_rng(np.random.SeedSequence([seed,shot+2,221])).integers(J,size=(C,C))
                 random_pair=np.triu(random_pair,1);random_pair+=random_pair.T
-                # Pair-level true comparison of symmetric class-wise margins.
-                # Form directly per class to avoid N x C x C allocation.
-                Pc=np.empty((C,C),np.float32)
-                for c in range(C):
-                    use=yy==c
-                    zz=R[:,use,:];n=np.arange(zz.shape[1])
-                    one=zz[cl[c],:,c,None]-zz[cl[c]]
-                    # Shape N_c x C: each rival's own chosen expert.
-                    rival_scores=zz[cl,:,np.arange(C)].T
-                    source_scores=zz[cl,:,c].T
-                    m=(one+source_scores-rival_scores)/2
-                    Pc[c]=((m>0)+.5*(m==0)).mean(0)
-                class_bal=(Pc+Pc.T)/2
+                class_bal=class_pair_accuracy(R,yy,cl)
+                refined=refine_class(S,vy,graph,cl)
+                refined_bal=class_pair_accuracy(R,yy,refined)
                 for c in range(C):
                     neigh=np.flatnonzero(graph[c])
                     selected=pa[c,neigh];valbest=A[selected,c,neigh]
@@ -263,21 +287,32 @@ def run(ds,a):
                         half_selection_agreement=avg(pa1[c,neigh]==pa2[c,neigh]),
                         pair_test_gain_vs_global=avg(Z[selected,c,neigh]-Z[g,c,neigh]),
                         pair_test_gain_vs_class=avg(Z[selected,c,neigh]-class_bal[c,neigh]),
+                        pair_test_gain_vs_refined_class=avg(Z[selected,c,neigh]-refined_bal[c,neigh]),
                         val_pair_gain_vs_global=avg(valbest-A[g,c,neigh]),
                         selection_optimism=avg(valbest-Z[selected,c,neigh]),
                         pair_regret=avg(Z[:,c,neigh].max(0)-Z[selected,c,neigh]))
                 for c,k,typ in zip(iu,iv,types):
                     e=int(pa[c,k])
                     selection_rows.append(dict(seed=seed,shot=shot,mode=mode,c=int(c),k=int(k),pair_type=typ,
-                        global_expert=keys[g],class_c_expert=keys[cl[c]],class_k_expert=keys[cl[k]],
+                        global_expert=keys[g],class_c_expert=keys[cl[c]],class_k_expert=keys[cl[k]],refined_c_expert=keys[refined[c]],refined_k_expert=keys[refined[k]],
                         pair_expert=keys[e],half1=keys[pa1[c,k]],half2=keys[pa2[c,k]],
                         val_pair=float(A[e,c,k]),test_pair=float(Z[e,c,k]),test_global=float(Z[g,c,k]),
-                        test_class=float(class_bal[c,k]),test_baseline=float(Z[0,c,k]),test_random=float(Z[random_pair[c,k],c,k]),
+                        test_class=float(class_bal[c,k]),test_refined_class=float(refined_bal[c,k]),test_baseline=float(Z[0,c,k]),test_random=float(Z[random_pair[c,k],c,k]),
                         test_oracle=float(Z[:,c,k].max()),test_c_side=float(Ptest[e,c,k]),test_k_side=float(Ptest[e,k,c])))
                     for j,key in enumerate(keys):
                         pairs.append(dict(seed=seed,shot=shot,mode=mode,c=int(c),k=int(k),pair_type=typ,knowledge=key,
                             val_balanced=float(A[j,c,k]),test_balanced=float(Z[j,c,k]),test_c_side=float(Ptest[j,c,k]),
                             test_k_side=float(Ptest[j,k,c]),test_c_margin=float(MT[j,c,k]),test_k_margin=float(MT[j,k,c])))
+                for typ in ('ALL','BB','BN','NN'):
+                    sel=(types==typ) if typ!='ALL' else np.ones(len(types),bool)
+                    c=iu[sel];k=iv[sel]
+                    if not len(c):continue
+                    ee=pa[c,k]
+                    type_rows.append(dict(seed=seed,shot=shot,mode=mode,pair_type=typ,n_pairs=len(c),
+                        baseline=avg(Z[0,c,k]),global_pair=avg(Z[g,c,k]),class_pair=avg(class_bal[c,k]),
+                        refined_class=avg(refined_bal[c,k]),pair=avg(Z[ee,c,k]),random_pair=avg(Z[random_pair[c,k],c,k]),
+                        test_oracle=avg(Z[:,c,k].max(0)),selection_agreement=avg(pa1[c,k]==pa2[c,k]),
+                        selection_pair=avg(A[ee,c,k])))
                 # Candidate-blind evaluation on final AND all prefix sessions.
                 # Expert selection in each session is repeated using seen-only
                 # graph and selection scores; readout bases still final-seen,
@@ -286,22 +321,21 @@ def run(ds,a):
                     end=int(task[-1])+1;mask=yy<end
                     yy0=yy[mask];RR=R[:,mask,:end]
                     # Same final knowledge bank; no test labels choose experts.
-                    sg=graph[:end,:end].copy()
-                    if not sg.any():continue
-                    # Ensure isolated vertices have a nearest seen neighbor.
-                    for c in np.flatnonzero(sg.sum(1)==0):
-                        k=int(np.argmax(sim[c,:end]));sg[c,k]=sg[k,c]=True
+                    ns=np.argsort(sim[:end,:end],axis=1)[:,-min(a.neighbors,end-1):]
+                    sg=np.zeros((end,end),bool);sg[np.arange(end)[:,None],ns]=True;sg|=sg.T
                     gg,cc,pp=choose(A[:,:end,:end],sg)
                     # Strong global validation accuracy control, different from
                     # balanced pair objective; selection data only.
                     vm=vy<end
-                    gm=int(np.mean(S[:,vm,:end].argmax(2)==vy[vm][None,:],axis=1).argmax())
+                    rc=refined if end==C else refine_class(S[:,vm,:end],vy[vm],sg,cc)
                     for K in sorted(set([min(a.topk,end),min(3,end)])):
                         cand=np.argsort(-Gq[mask,:end],axis=1,kind='stable')[:,:K]
                         base=cand[:,0];good=base==yy0
+                        vcand=np.argsort(-Gv[vm,:end],axis=1,kind='stable')[:,:K]
+                        gm=int(np.argmax([avg(predict(S[:,vm,:end],vcand,'global',j)[0]==vy[vm]) for j in range(J)]))
                         coverage=np.any(cand==yy0[:,None],axis=1)
                         methods=[('baseline','baseline',None),('global_pair','global',gg),('global_acc','global',gm),
-                            ('uniform','uniform',None),('class','class',cc),('class_logits','class_logits',cc),
+                            ('uniform','uniform',None),('class','class',cc),('refined_class','class',rc),('class_logits','class_logits',cc),
                             ('pair','pair',pp),('random_pair','pair',random_pair[:end,:end])]
                         for method,kind,sel in methods:
                             pred,cycle=predict(RR,cand,kind,sel)
@@ -328,7 +362,7 @@ def run(ds,a):
             # Save compact fixed split and selected expert names for reproducibility.
             atomic(out/'class_audit.csv',rows);atomic(out/'overall.csv',overall)
             atomic(out/'pair_selection.csv',selection_rows);atomic(out/'pair_knowledge.csv',pairs)
-            atomic(out/'sessions.csv',session_rows);atomic(out/'knowledge_manifest.csv',manifest)
+            atomic(out/'sessions.csv',session_rows);atomic(out/'knowledge_manifest.csv',manifest);atomic(out/'pair_type_summary.csv',type_rows)
     summarize(rows,out)
     atomic(out/'groups.csv',[dict(class_id=c,class_name=dm.class_names[c],group=groups[c],rank_acc=float(rank[c])) for c in range(B,C)])
     (out/'metadata.json').write_text(json.dumps(dict(args=vars(a),selection_count_per_class=nval,selection_train_ids=vi.tolist(),
@@ -338,6 +372,7 @@ def run(ds,a):
         'All expert readouts frozen; heads and spectral candidates screened on base selection only.',
         'Final semantic basis and expert pool reused for prefix sessions: static expansion, not legal incremental training.',
         'Pair weights symmetric, mean signed margin aggregation, baseline top-K candidate set.',
+        'Refined class control uses coordinate ascent on the actual endpoint-averaged pair margins; global_acc optimizes held-out top-K reranking accuracy.',
         'Label oracle and held-out test pair maximum are diagnostic only.']),indent=2))
     print(ds,'N2 complete',flush=True)
 
