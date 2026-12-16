@@ -109,11 +109,18 @@ def run(ds,a):
     rank,groups,rankmask=groups_and_splits(dm,x,ty,q,y,t,B,a,score)
     qi=np.concatenate([rng.choice(np.flatnonzero((y==c)&~rankmask),min(a.image_per_class,np.sum((y==c)&~rankmask)),replace=False) for c in range(C)])
     yy=y[qi];q0=q[qi];seeds=list(range(a.seed+3,a.seed+3+a.repeats))
-    orders={s:sample_orders(ty,C,s) for s in seeds}
-    # Common calibration base split disjoint from ALL capped support draws.
+    raw_orders={s:sample_orders(ty,C,s) for s in seeds}
+    # Reserve BASE calibration before sampling supports, particularly for CUB.
+    # Base support cap is at most 20; leave at least two independent queries/class.
+    cal_parts=[]
+    for c in range(B):
+        ids=rng.permutation(np.flatnonzero(ty==c))
+        n=min(20,max(2,len(ids)//5),len(ids)-1)
+        if n<2:raise RuntimeError('insufficient base calibration')
+        cal_parts.append(ids[:n])
+    cal=np.concatenate(cal_parts)
+    orders={s:[j[~np.isin(j,cal_parts[c])] if c<B else j for c,j in enumerate(raw_orders[s])] for s in seeds}
     union=np.unique(np.concatenate([j[:20] for s in seeds for j in orders[s]]))
-    cal=np.concatenate([rng.permutation(np.setdiff1d(np.flatnonzero(ty==c),union))[:20] for c in range(B)])
-    if any(np.sum(ty[cal]==c)<2 for c in range(B)):raise RuntimeError('insufficient held-out base calibration')
     si=np.unique(np.r_[union,cal]);pos={int(j):i for i,j in enumerate(si)}
     ci=np.array([pos[int(j)] for j in cal]);cy=ty[cal]
     model=load_clip_to_cpu(cfg).float().eval().requires_grad_(False).to(device)
@@ -134,7 +141,7 @@ def run(ds,a):
             picked=[j[:(20 if c<B else shot)] for c,j in enumerate(orders[seed])]
             pi=[np.array([pos[int(j)] for j in ids]) for ids in picked]
             b=norm(np.stack([x[j].mean(0) for j in picked]))
-            real,_=make_bank(x,orders[seed],B,cfg.DATASET.NUM_BASE_SHOT,shot)
+            real,_=make_bank(x,raw_orders[seed],B,cfg.DATASET.NUM_BASE_SHOT,shot)
             # Actual full-base baseline and equal-count baseline.
             G=(score(q0,real)+score(q0,t))/2;M=(score(q0,b)+score(q0,t))/2
             MC=(score(x[cal],b)+score(x[cal],t))/2
@@ -161,14 +168,14 @@ def run(ds,a):
                         union_ok[fam]=union_ok.get(fam,np.zeros(len(yy),bool))|ok
                         # Save compact class-pair predictions/margins for subsequent N2.
                         # Rivals determined by matched train prototype, not test labels.
-                        k=fixed['rival'][yy]
-                        n=np.arange(len(yy));marg=ss[n,yy]-ss[n,k]
                         for c in range(C):
                             mask=yy==c
-                            pair_rows.append(dict(seed=seed,shot=shot,knowledge=name,class_id=c,rival=int(fixed['rival'][c]),
-                                pair_margin=mean(marg[mask]),pair_acc=mean(marg[mask]>0)))
+                            for k in fixed['neighbors'][c]:
+                                marg=ss[mask,c]-ss[mask,k]
+                                pair_rows.append(dict(seed=seed,shot=shot,knowledge=name,class_id=c,rival=int(k),
+                                    pair_margin=mean(marg),scaled_pair_margin=mean(marg)/sc,pair_acc=mean(marg>0)))
                 manifest.append(dict(seed=seed,shot=shot,knowledge=name,family=fam,base_cal_acc=calacc[name],scale=sc))
-            sim=b@b.T;np.fill_diagonal(sim,-np.inf);fixed['rival']=sim.argmax(1)
+            sim=b@b.T;np.fill_diagonal(sim,-np.inf);fixed['rival']=sim.argmax(1);fixed['neighbors']=np.argsort(sim,axis=1)[:,-min(10,C-1):]
             record('global_visual',score(q0,b),score(x[cal],b),'global')
             record('global_text',score(q0,t),score(x[cal],t),'global')
             record('global_matched_fusion',M,MC,'global')
@@ -230,12 +237,21 @@ def run(ds,a):
             def whiten(z):return norm(z/np.sqrt(var))
             u=whiten(x[si]);bank=norm(np.stack([u[j].mean(0) for j in pi]))
             record('K6_diagonal_whiten',score(whiten(q0),bank),score(u[ci],bank),'K6')
-            _,sv,vt=np.linalg.svd(residual,full_matrices=False)
             # Shrinkage ZCA on within-class covariance, full dimension, base only.
-            eig=sv**2/max(len(residual)-B,1);floor=max(.2*float(eig.mean()),1e-8)
-            def zca(z):return norm((z@vt.T/np.sqrt(eig+floor))@vt)
+            eig,Ucov=np.linalg.eigh(residual.T@residual/max(len(residual)-B,1))
+            eig=np.maximum(eig,0);floor=max(.2*float(eig.mean()),1e-8)
+            def zca(z):return norm((z@Ucov/np.sqrt(eig+floor))@Ucov.T)
             u=zca(x[si]);bank=norm(np.stack([u[j].mean(0) for j in pi]))
             record('K6_shrinkage_zca',score(zca(q0),bank),score(u[ci],bank),'K6')
+            # Class-conditional diagonal Gaussian, shrunk toward base covariance.
+            mu=np.stack([x[j].mean(0) for j in picked])
+            cv=np.stack([(x[j]-mu[c]).var(0) if len(j)>1 else var for c,j in enumerate(picked)])
+            nv=np.array([len(j) for j in picked],dtype=np.float32)[:,None]
+            cv=(nv*cv+20*var)/(nv+20);cv=np.maximum(cv,.1*var.mean())
+            def diag_scores(z):
+                # Expanded quadratic avoids N x C x D memory.
+                return -.5*(score(z*z,1/cv)-2*score(z,mu/cv)+np.sum(mu*mu/cv+np.log(cv),axis=1))
+            record('K6_shrunk_class_diag',diag_scores(q0),diag_scores(x[cal]),'K6')
             # K7: relation readouts to seen text / visual anchors; random same count.
             # The relation coordinates are functions of global features, not new info.
             ranchor=norm(np.random.default_rng(seed+991).normal(size=(C,D)).astype(np.float32))
@@ -250,13 +266,16 @@ def run(ds,a):
                 names=[k for k in scores if family[k]==fam]
                 best=max(names,key=lambda k:calacc[k])
                 p=scores[best].argmax(1);ok=p==yy
+                top_names=sorted(names,key=lambda k:calacc[k],reverse=True)[:3]
+                top_ok=np.logical_or.reduce([scores[k].argmax(1)==yy for k in top_names])
                 for c in range(C):
                     m=yy==c;bad=m&~correct;good=m&correct
                     add('K0_select',f'{shot}_{fam}',c,seed,n=int(m.sum()),acc=mean(ok[m]),
                         rescue=mean(ok[bad]),harm=mean(~ok[good]),oracle_rescue=mean(union_ok[fam][bad]),
-                        oracle_acc=mean((union_ok[fam]|correct)[m]))
+                        oracle_acc=mean((union_ok[fam]|correct)[m]),top3_oracle_rescue=mean(top_ok[bad]))
                 orows.append(dict(seed=seed,shot=shot,family=fam,selected_on_base=best,cal_acc=calacc[best],
-                    family_count=len(names),oracle_rescue=mean(union_ok[fam][~correct]),oracle_union_acc=mean((union_ok[fam]|correct))))
+                    family_count=len(names),oracle_rescue=mean(union_ok[fam][~correct]),oracle_union_acc=mean((union_ok[fam]|correct)),
+                    top3_names=';'.join(top_names),top3_oracle_rescue=mean(top_ok[~correct])))
             allok=np.logical_or.reduce(list(union_ok.values()))
             for c in range(C):
                 m=yy==c;bad=m&~correct
@@ -274,7 +293,7 @@ def run(ds,a):
             write_csv(out/'class_audit.csv',rows);write_csv(out/'overall.csv',overall)
             write_csv(out/'knowledge_manifest.csv',manifest);write_csv(out/'oracle.csv',orows);write_csv(out/'pair_audit.csv',pair_rows)
     # Full-shot global visual/fusion reference only, no matching full internal extraction.
-    full,_=make_bank(x,orders[seeds[0]],B,cfg.DATASET.NUM_BASE_SHOT,-1)
+    full,_=make_bank(x,raw_orders[seeds[0]],B,cfg.DATASET.NUM_BASE_SHOT,-1)
     for name,s in [('visual',score(q0,full)),('fusion',(score(q0,full)+score(q0,t))/2)]:
         ok=s.argmax(1)==yy
         for c in range(C):add('K0_full_global',name,c,n=int(np.sum(yy==c)),acc=mean(ok[yy==c]))
@@ -282,7 +301,7 @@ def run(ds,a):
     write_csv(out/'groups.csv',[dict(class_id=int(c),class_name=dm.class_names[c],group=groups[c],rank_acc=float(rank[c])) for c in range(B,C)])
     (out/'metadata.json').write_text(json.dumps(dict(args=vars(a),query_ids=qi.tolist(),calibration_train_ids=cal.tolist(),rank_indices=np.flatnonzero(rankmask).tolist(),
         description_coverage=coverage,notes=['K0 final seen classes only; not an incremental algorithm.',
-        'Internal features use 20 base and 5/20 novel supports; actual FSCIL full-base baseline also reported.',
+        'Internal features use up to 20 base and 5/20 novel supports; actual FSCIL full-base baseline also reported.',
         'Full-shot global reference only; not full-shot internal features.',
         'Base calibration is disjoint from capped supports; full-base actual baseline includes these base samples in its prototype.',
         'Head output before output projection; matched visual prototypes, not semantic head decomposition.',
