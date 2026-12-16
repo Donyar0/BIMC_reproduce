@@ -61,6 +61,10 @@ def readouts(q,v,t,base,score,random_basis,extra=None):
     # Separate score and normalization effects: raw projected dot product.
     raw=score(qp,vp)
     results['S0_raw_visual']=raw;results['S0_raw_fusion']=(raw+tv)/2
+    # Isolate query normalization (changes visual/text relative scale) from
+    # class-specific projected prototype normalization (can change ranking).
+    for name,z,b in [('C4_query_norm',norm(qp),vp),('C5_proto_norm',qp,norm(vp))]:
+        ss=score(z,b);results[name+'_visual']=ss;results[name+'_fusion']=(ss+tv)/2
     add('C0_random_span',q@random_basis[:,:U.shape[1]],v@random_basis[:,:U.shape[1]])
     Uv,_=span(v)
     add('C1_visual_span',q@Uv,v@Uv)
@@ -235,14 +239,23 @@ def run(ds,a):
             # Mechanism: raw removal effects vs renormalization, plus support
             # dispersion measured at entry only, using no held-out novel labels.
             old=yy<prev_end
+            vv=scores['visual'].argmax(1)==yy;pp=scores['S0_text_span_visual'].argmax(1)==yy
+            raw_ok=rawin.argmax(1)==yy
+            rv=pair_margin(scores['S0_text_span_visual'],yy,rival)
+            # A second rival fixed by the raw visual classifier; raw removal
+            # analysis should not rely solely on a fusion-selected rival.
+            vrival=strongest(scores['visual'],yy)
+            vin=pair_margin(rawin,yy,vrival);vout=pair_margin(rawout,yy,vrival)
             for c in range(end):
                 m=yy==c
-                vv=scores['visual'].argmax(1)==yy;pp=scores['S0_text_span_visual'].argmax(1)==yy
-                rv=pair_margin(scores['S0_text_span_visual'],yy,rival)
                 pold=projection(v[c:c+1],prev_U) if prev_U is not None else np.zeros_like(v[c:c+1])
                 new_component=projection(v[c:c+1],U)-pold
                 mechanism.append(dict(seed=seed,session=session,class_id=c,cohort='base' if c<B else 'novel',n=int(m.sum()),
-                    visual_acc=acc(vv[m]),projected_visual_acc=acc(pp[m]),raw_visual_acc=acc((rawin.argmax(1)==yy)[m]),
+                    visual_acc=acc(vv[m]),projected_visual_acc=acc(pp[m]),raw_visual_acc=acc(raw_ok[m]),
+                    raw_removal_rescue=acc(raw_ok[m&~vv]),raw_removal_harm=acc(~raw_ok[m&vv]),
+                    norm_extra_rescue=acc(pp[m&~raw_ok]),norm_extra_harm=acc(~pp[m&raw_ok]),
+                    visual_rival_in_margin=avg(vin[m]),visual_rival_out_margin=avg(vout[m]),
+                    visual_rival_out_negative_on_errors=avg(vout[m&~vv]<0),
                     mean_in_margin=avg(mi[m]),mean_out_margin=avg(mo[m]),mean_text_margin=avg(mt[m]),
                     projected_margin=avg(rv[m]),out_negative_on_visual_errors=avg(mo[m&~vv]<0),
                     out_positive_on_projected_errors=avg(mo[m&~pp]>0),
@@ -297,6 +310,7 @@ def run(ds,a):
     atomic(out/'summary.csv',summary)
     (out/'metadata.json').write_text(json.dumps(dict(args=vars(a),base_choices=chosen,bimc_config=binfo,
         config=cfg.dump(),class_names=list(dm.class_names),session_ends=ends,
+        bimc_resolved_config=bcfg.dump() if bcfg is not None else None,
         notes=['Full test sets; only current/previous classes and selected supports used.',
         'Global feature cache precomputes all features offline, no future classes used in readout.',
         'S0-S4 only store full means and text prototypes; C3 is an explicit support-replay reference.',
