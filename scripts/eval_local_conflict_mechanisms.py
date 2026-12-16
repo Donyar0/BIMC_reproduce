@@ -3,7 +3,7 @@ Run from repo root. Offline diagnosis, not a proposed FSCIL algorithm.
 No large local feature caches written. All class labels used for oracle diagnosis
 are excluded from candidate-blind classifiers. Fixed rivals use full train only.
 """
-import argparse,csv,json,sys
+import argparse,csv,json,re,sys
 from pathlib import Path
 import numpy as np
 import torch
@@ -13,6 +13,7 @@ from scripts.eval_clip_failure import config,features,sample_orders,make_bank,wr
 from scripts.eval_mentor_extended import groups_and_splits,load_image,summarize
 from datasets.data_manager import DatasetManager
 from models.bimc import load_clip_to_cpu
+import models.clip.clip as clip
 
 def norm(x):
     return x/np.maximum(np.linalg.norm(x,axis=-1,keepdims=True),1e-12)
@@ -122,7 +123,7 @@ def run(ds,a):
     # Local support bank: cap reference at 20/class/seed. Base local bank fixed at
     # 20/class within seed, separate from full base global prototype.
     # Extract union only once. Never use these 20-shot reference banks at 5-shot.
-    support_idx=np.unique(np.concatenate([idx[:20] for s in seeds for idx in orders[s]]))
+    support_idx=np.unique(np.concatenate([idx[:30] for s in seeds for idx in orders[s]]))
     support_chunks=[]
     with torch.inference_mode():
         for start in range(0,len(support_idx),a.batch):
@@ -150,12 +151,48 @@ def run(ds,a):
             for k in sorted(set([0,min(5,len(perm)),min(10,len(perm)),min(20,len(perm)),len(perm)])):
                 subsets[c,rep,k]=np.r_[np.arange(B),c,perm[:k]]
     R_t=row_scores(qr,t,device);C_t=row_scores(qc,t,device)
+    # Text diagnostic: same number of descriptions, random versus support-selected.
+    # No full-shot novel information used for description selection.
+    desc_path=Path(cfg.DATASET.GPT_PATH);desc_features={};desc_status='missing file'
+    if desc_path.is_file():
+        raw=json.loads(desc_path.read_text())
+        def key(s):return re.sub(r'[^a-z0-9]','',s.lower())
+        lookup={key(k):v for k,v in raw.items()}
+        with torch.inference_mode():
+            for c,name in enumerate(dm.class_names):
+                d=lookup.get(key(name),[])
+                if isinstance(d,str):d=[d]
+                if not isinstance(d,list):d=[]
+                d=[v for v in d if isinstance(v,str) and v.strip()]
+                if not d:continue
+                tokens=clip.tokenize(d,truncate=True)
+                desc_features[c]=torch.cat([F.normalize(model.encode_text(v.to(device)).float(),dim=-1).cpu() for v in tokens.split(a.batch)]).numpy()
+        desc_status=f'{len(desc_features)}/{C} classes with descriptions; uncovered classes use name'
+    print(ds,'description coverage',desc_status,flush=True)
     for seed in seeds:
         for shot in (1,5,10,20,-1):
             b,_=make_bank(x,orders[seed],B,cfg.DATASET.NUM_BASE_SHOT,shot)
             V=row_scores(qq,b,device);G=(V+T)/2
             R_v=row_scores(qr,b,device);C_v=row_scores(qc,b,device)
             glob_ok=G.argmax(1)==yy
+            if shot in (5,-1) and desc_features:
+                # Train rival chosen only from current bank; -1 is offline full-shot control.
+                sim=b@b.T;np.fill_diagonal(sim,-np.inf);kr=sim.argmax(1)
+                br=[];bs=[]
+                for c in range(C):
+                    d=desc_features.get(c)
+                    if d is None:br.append(t[c]);bs.append(t[c]);continue
+                    n=min(3,len(d));rr=np.random.default_rng(np.random.SeedSequence([seed,c,903])).choice(len(d),n,replace=False)
+                    ss=np.argsort(d@(b[c]-b[kr[c]]))[-n:]
+                    br.append(norm(d[rr].mean(0)[None])[0]);bs.append(norm(d[ss].mean(0)[None])[0])
+                for name,bt in [('name',t),('random_desc',np.stack(br)),('rival_desc',np.stack(bs))]:
+                    st=row_scores(qq,bt,device);rt=row_scores(qr,bt,device)
+                    evaluate('M2',f'{name}_global_{shot}',(V+st)/2,G,seed)
+                    evaluate('M2',f'{name}_region_{shot}',aggregate((R_v+rt)/2,'top2'),G,seed)
+                    for c in range(C):
+                        mask=yy==c;vm=pair_values(R_v,yy,fixed)[mask];tm=pair_values(rt,yy,fixed)[mask]
+                        add('M2',f'{name}_fixed_conflict_{shot}',c,seed,n=int(mask.sum()),covered=int(c in desc_features),
+                            region_conflict=safe_mean(vm*tm<0),text_margin=safe_mean(tm))
             for typ,lv,lt in [('native',R_v,R_t),('crop',C_v,C_t)]:
                 L=(lv+lt)/2
                 for mode in ('mean','top2','max'):
@@ -209,8 +246,13 @@ def run(ds,a):
                 evaluate('M1',f'local_support_top2_{shot}',aggregate((ls+R_t)/2,'top2'),G,seed)
                 # M3 matched local reference directions (20 shots, nested). 
                 local_ref=np.stack([norm(support[[loc[int(j)] for j in orders[seed][c][:20]]].mean(0)) for c in range(C)])
+                lvm=pair_values(ls,yy,fixed);ltm=pair_values(R_t,yy,fixed)
                 for c in novel:
-                    add('M3',f'local_support_{shot}',c,seed,region_retention=float((local_bank[c]*local_ref[c]).sum(1).mean()))
+                    held=orders[seed][c][20:30];mask=yy==c
+                    held_ref=norm(support[[loc[int(j)] for j in held]].mean(0)) if len(held) else None
+                    add('M3',f'local_support_{shot}',c,seed,region_retention=float((local_bank[c]*local_ref[c]).sum(1).mean()),
+                        independent_region_retention=float((local_bank[c]*held_ref).sum(1).mean()) if held_ref is not None else np.nan,
+                        reference_count=len(held),local_support_conflict=safe_mean(lvm[mask]*ltm[mask]<0))
             # M3: same candidates across shot; track strongest rival and conflict
             # selection separately from fixed-pair conflict in M2.
             for (c,rep,num),sub in subsets.items():
@@ -265,7 +307,8 @@ def run(ds,a):
         reference_rivals=reference_rival.tolist(),notes=['Native token regions are contextualized, not independent semantic attributes.',
         'Crop features use full CLIP encoder; whole lowres is a resolution control, not perfect magnification match.',
         'Oracle region selection and pair norm balancing use labels; diagnostic only.',
-        'Local support reference capped at 20 per class; base local uses 20 per class.',
+        'Local support reference capped at 20 per class; independent reference uses next up to 10 samples; base local uses 20 per class.',
+        'Description selection uses current visual prototype rival, count-matched random control; full-shot is oracle. '+desc_status,
         'Full global reference and fixed nearest rivals are offline train oracles.',
         'Masking large overlapping regions has distribution-shift artifacts.',
         'Static candidate expansion is not parameter forgetting.']),indent=2))
