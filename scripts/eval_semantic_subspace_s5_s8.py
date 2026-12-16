@@ -70,6 +70,20 @@ def readouts(q,means,counts,traces,S,t,base,score,seed,visual_override=None):
         visual[f'S5_ridge_{frac:g}']=raw/np.sqrt(np.maximum(energy+frac*np.median(energy),EPS))[None,:]
     count_unc=projected_trace/np.maximum(counts*np.sum(means**2,1),EPS)
     visual['S5_count']=raw/np.sqrt(np.maximum(energy+count_unc,EPS))[None,:]
+    # Alternative to reducing a class logit: shrink the projected visual
+    # direction toward its own text prior and renormalize. Constant shrink
+    # is a matched control; adaptive shrink is estimated from support noise.
+    b0=norm(V);text_direction=norm(t@U)
+    for gamma in (1.,4.):
+        rel=energy/np.maximum(energy+gamma*unc,EPS)
+        add(f'S5_prior_{gamma:g}',Q,rel[:,None]*b0+(1-rel[:,None])*text_direction)
+    add('C5_constant_prior',Q,.9*b0+.1*text_direction)
+    # A count-only cohort penalty is not evidence of class-specific
+    # reliability; compare against within-cohort mean uncertainty.
+    cohort_unc=unc.copy()
+    for start,stop in ((0,base),(base,len(v))):
+        if stop>start:cohort_unc[start:stop]=unc[start:stop].mean()
+    visual['C5_cohort_unc']=raw/np.sqrt(np.maximum(energy+cohort_unc,EPS))[None,:]
     # Permute uncertainty within base/novel cohorts, preserving shot distribution.
     rng=np.random.default_rng(seed+550)
     perm=np.arange(len(v))
@@ -121,6 +135,13 @@ def readouts(q,means,counts,traces,S,t,base,score,seed,visual_override=None):
         add(f'C7_uniform_{amp:g}',qp+amp*qr,vp+amp*vr)
     diagnostics=dict(energy=energy,uncertainty=unc,reliability=energy/np.maximum(energy+unc,EPS),
         scatter=scatter,counts=counts,rank=U.shape[1],residual_rank=W.shape[1])
+    # Keep candidate identities fixed even in a degenerate zero-residual case.
+    for rank in (8,32):
+        for amp in (.25,.5):
+            for prefix in ('S7_rank','C7_random'):
+                visual.setdefault(f'{prefix}{rank}_{amp:g}',visual['S0'])
+    for amp in (.5,1.):
+        visual.setdefault(f'S7_shrink_{amp:g}',visual['S0'])
     return visual,tv,diagnostics
 
 def fusion_grid(v,t):
@@ -145,7 +166,7 @@ def fusion_grid(v,t):
     return result
 
 def base_fold(x,y,t,B,seed,fold,score):
-    rng=np.random.default_rng(seed+810+fold)
+    rng=np.random.default_rng(seed+510+fold)
     order=rng.permutation(B);nold=max(2,2*B//3)
     stats=[];query=[];labels=[];old=[]
     for c,orig in enumerate(order):
@@ -189,7 +210,7 @@ def select_base(x,y,t,B,a,score):
     # Stage 2 calibrates score fusion only on the selected visual readout;
     # also calibrate original S0 as a strong fusion-only control.
     fusion_choices={}
-    for tag,name in [('S0','S0'),('selected',selected_visual)]:
+    for tag,name in [('S0','S0'),('selected',selected_visual)]+list(families.items()):
         for f,(vis,txt,yy,b) in enumerate(folds):
             for key,s in fusion_grid(vis[name],txt).items():
                 log(f,'S8_'+tag+'__'+key,s,yy,b)
@@ -244,7 +265,7 @@ def run(ds,a):
                 scores[name+'__visual']=v;scores[name+'__equal']=(v+txt)/2
             for family,name in families.items():scores['selected_'+family]=scores[name+'__equal']
             scores['selected_visual_equal']=scores[best+'__equal']
-            for tag,name in [('S0','S0'),('selected',best)]:
+            for tag,name in [('S0','S0'),('selected',best)]+list(families.items()):
                 grid=fusion_grid(vis[name],txt)
                 for key,s in grid.items():scores['S8_'+tag+'__'+key]=s
                 scores['selected_S8_'+tag]=grid[fc[tag]]
@@ -261,12 +282,13 @@ def run(ds,a):
             baseline=scores['plain_fusion'];ref=scores['S0__equal']
             ok0=baseline.argmax(1)==yy;ok1=ref.argmax(1)==yy
             r=strongest(ref,yy);mv=pair_margin(vis['S0'],yy,r);mt=pair_margin(txt,yy,r)
+            selected_s5_pred=scores['selected_S5'].argmax(1)
             for c in range(end):
                 use=yy==c
                 audit.append(dict(seed=seed,session=session,class_id=c,cohort='base' if c<B else 'novel',
                     n_support=int(n[c]),projected_energy=float(d['energy'][c]),uncertainty=float(d['uncertainty'][c]),
                     reliability=float(d['reliability'][c]),scatter=float(d['scatter'][c]),
-                    S0_acc=acc(ok1[use]),S5_acc=acc(scores['selected_S5'].argmax(1)[use]==c)))
+                    S0_acc=acc(ok1[use]),S5_acc=acc(selected_s5_pred[use]==c)))
                 for tag,name in [('S0','S0'),('selected',best)]:
                     v=vis[name];pv=v.argmax(1);pt=txt.argmax(1)
                     ss=scores['selected_S8_'+tag];p=ss.argmax(1)
@@ -324,6 +346,8 @@ def run(ds,a):
         'S6 uses within-class base covariance, regularized metric in text span.',
         'Five pseudo-task folds share base classes; first three select, last two audit, no test labels.',
         'Selected visual readout and selected fusion only; grid maxima exploratory.',
+        'S5 count control includes raw mean norm; cohort and shuffled controls distinguish class-specific effects.',
+        'First three base folds use the same seed policy as S0-S4; later folds can overlap in samples/classes.',
         'BiMC cached FP32 algebra, not an exact original Runner execution; original beta fixed.',
         'BiMC transferred S5 uncertainty uses raw support statistics, not calibrated covariance.']),indent=2))
     print(ds,'S5-S8 complete',flush=True)
