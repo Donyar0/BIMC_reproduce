@@ -262,13 +262,13 @@ def experiment(ds,cache,ends,base_shot,args,out):
           nn,no=ne(counts[old:C]),ne(counts[:old])
           pn,po=(C-old)/C,old/C
           bn,bo=pn/np.sqrt(8*nn),po/np.sqrt(8*no)
-          meanM=M.mean(0); U=mu/C; e=eps(counts[:C],delta)
+          meanM=M.mean(0); U=mu/C; e=eps(counts[:C],delta/2)
           candidates=[("raw_fusion","raw","anchor",raw,T,Wraw,None,None,None)]
           for anchor,V in [("raw",raw),("transfer",Vprior)]:
             G=Geometry(V,T,R,B,args,bn,bo)
             sq=Square(G,meanM,U,False,e,args.radius)
             ce=Square(G,meanM,U,True,e,args.radius)
-            ma=Margin(G,mu,M,counts[:C],edges,delta,args.target,args.radius,ce.trace)
+            ma=Margin(G,mu,M,counts[:C],edges,delta/2,args.target,args.radius,ce.trace)
             if anchor=="transfer":
                 candidates.append(("prior_anchor",anchor,"anchor",V,T,G.W0,None,None,None))
             for name,obj in [("square",sq),("center",ce),("margin",ma)]:
@@ -305,17 +305,34 @@ def experiment(ds,cache,ends,base_shot,args,out):
           # All fitting above. Evaluation labels never enter a decision.
           mask=y<C; yy=y[mask]; zz=te[mask]
           sc=Scorer(zz,args.device,args.eval_batch); ref=sc(Wraw).argmax(1)
-          testmom=[stats(zz[yy==i]) for i in range(C)]
-          tm=np.stack([a[0] for a in testmom]); tM=np.stack([a[1] for a in testmom]); tmean=tM.mean(0); tU=tm/C
-          rawtest=sqrisk(Wraw,tmean,tU,True)
-          # Reuse test covariance products for local proxy diagnostics.
+          # Compute held-out risks directly from scores. This equals the
+          # second-moment formula but avoids repeated dense test covariances.
+          byclass=[np.flatnonzero(yy==i) for i in range(C)]
+          rivals=[np.array([j for a,j,w in edges if a==i]) for i in range(C)]
+          def test_risks(scores):
+              sq=[]; ce=[]; ma=[]
+              for i,ix in enumerate(byclass):
+                  x=np.asarray(scores[ix],dtype=np.float64)
+                  residual=x.copy(); residual[:,i]-=1
+                  sq.append(np.mean(np.sum(residual**2,axis=1)))
+                  residual-=residual.mean(1,keepdims=True)
+                  ce.append(np.mean(np.sum(residual**2,axis=1)))
+                  margins=x[:,i,None]-x[:,rivals[i]]
+                  ma.append(np.mean(np.maximum(args.target-margins.mean(0),0)**2+margins.var(0)))
+              return np.array([np.mean(sq),np.mean(ce),np.mean(ma)])
+          rawtest=test_risks(sc(Wraw))[1]
+          anchor_test={"raw":test_risks(sc(Wraw)),
+                       "transfer":test_risks(sc(args.rho*Vprior+(1-args.rho)*T))}
+
           for method,anchor,typ,v,t,W,G,x,info in candidates:
             W0=W if G is None else G.W0
             dw=W-W0; dc=dw-dw.mean(0)
             sr=sqrisk(W,meanM,U); cr=sqrisk(W,meanM,U,True)
-            strue=sqrisk(W,tmean,tU); ctrue=sqrisk(W,tmean,tU,True)
-            test_delta=(proxy(W,tm,tM,edges,args.target)-proxy(W0,tm,tM,edges,args.target)
-                        if typ=="margin" else sqrisk(W,tmean,tU,typ=="center")-sqrisk(W0,tmean,tU,typ=="center"))
+            scores=sc(W)
+            testvals=test_risks(scores)
+            strue,ctrue=testvals[:2]
+            idx={"square":0,"center":1,"margin":2,"anchor":1}[typ]
+            test_delta=float(testvals[idx]-anchor_test[anchor][idx]) if G is not None else 0.
             bound=info["obj"].exact_bound(x) if info is not None else 0.
             emp_delta=(info["obj"].empirical(x)[0]/(info["obj"].scale*(1 if typ=="margin" else 2))
                        if info is not None else 0.)
@@ -326,7 +343,7 @@ def experiment(ds,cache,ends,base_shot,args,out):
             pac_center=2*(cr+(C-1)*variance)+penalty
             # The mean-classifier transfer factor 2 is valid for the symmetric
             # Gaussian score perturbations; unclipped bounds reveal vacuity.
-            met=eval_predictions(sc(W),yy,old,ref,edges,base)
+            met=eval_predictions(scores,yy,old,ref,edges,base)
             rows.append(dict(dataset=ds,seed=seed,shot=shot,session=s,seen=C,method=method,
               anchor=anchor,objective=typ,**met,train_square=sr,test_square=strue,
               train_center=cr,test_center=ctrue,center_vs_raw=ctrue-rawtest,
@@ -343,16 +360,19 @@ def experiment(ds,cache,ends,base_shot,args,out):
             if G is not None:
               vu,tu=unit(v),unit(t)
               for i in range(C):
-                # Evaluate identical directed graph edges, no outcome-based selection.
-                for a,j,w in edges:
-                    if a!=i: continue
-                    dv=float(G.V[i]@G.V[j]-vu[i]@vu[j]); dt=float(T[i]@T[j]-tu[i]@tu[j])
-                    geo.append(dict(dataset=ds,seed=seed,shot=shot,session=s,method=method,
-                      class_id=i,reference=j,is_new=int(i>=old),weight=w,
-                      visual_distance_delta=dv,text_distance_delta=dt,
-                      opposite=int(dv*dt<0 and min(abs(dv),abs(dt))>1e-5),
-                      visual_move=float(np.linalg.norm(v[i]-G.V[i])),
-                      text_move=float(np.linalg.norm(t[i]-T[i]))))
+                # Average over the identical directed rivals for this class;
+                # retain counts and both direction signs, not millions of dicts.
+                js=rivals[i]
+                dv=G.V[js]@G.V[i]-vu[js]@vu[i]
+                dt=T[js]@T[i]-tu[js]@tu[i]
+                geo.append(dict(dataset=ds,seed=seed,shot=shot,session=s,method=method,
+                  class_id=i,is_new=int(i>=old),weight=1/C,n_pairs=len(js),
+                  visual_distance_delta=float(dv.mean()),text_distance_delta=float(dt.mean()),
+                  visual_attract=float(np.mean(dv< -1e-5)),text_attract=float(np.mean(dt< -1e-5)),
+                  visual_repel=float(np.mean(dv>1e-5)),text_repel=float(np.mean(dt>1e-5)),
+                  opposite=float(np.mean((dv*dt<0)&(np.minimum(abs(dv),abs(dt))>1e-5))),
+                  visual_move=float(np.linalg.norm(v[i]-G.V[i])),
+                  text_move=float(np.linalg.norm(t[i]-T[i]))))
           print(ds,seed,shot,s," ".join(f"{r['method']}={100*r['acc']:.2f}" for r in rows[-len(candidates):]
             if r["method"] in ("raw_fusion","raw_square_det","raw_center_det","raw_margin_det","transfer_margin_det")),flush=True)
           csv_save(out/"sessions.csv",rows)
@@ -427,8 +447,8 @@ def main():
           if gg:
             w=np.array([r["weight"] for r in gg]); w/=w.sum()
             gs.append(dict(dataset=ds,shot=shot,method=method,
-                visual_attract=float(w@np.array([r["visual_distance_delta"]< -1e-5 for r in gg])),
-                text_attract=float(w@np.array([r["text_distance_delta"]< -1e-5 for r in gg])),
+                visual_attract=float(w@np.array([r["visual_attract"] for r in gg])),
+                text_attract=float(w@np.array([r["text_attract"] for r in gg])),
                 opposite=float(w@np.array([r["opposite"] for r in gg]))))
     csv_save(out/"summary.csv",summary); csv_save(out/"geometry_summary.csv",gs)
     print("Results:",out,flush=True)
