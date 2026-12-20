@@ -8,6 +8,7 @@ distances only. Never use reference or test metrics to choose weights.
 import os
 for key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
     os.environ[key]='1'
+import subprocess
 import json
 import zipfile
 import argparse
@@ -23,7 +24,60 @@ def unit(x):
     return x / np.maximum(np.linalg.norm(x,axis=1,keepdims=True),1e-12)
 
 
-def encode(dataset,args,out):
+REPO=Path(__file__).resolve().parents[1]
+
+
+def description_path(configured,out):
+    path=Path(configured)
+    if path.is_absolute():
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        return path
+    if (REPO/path).is_file():
+        return REPO/path
+    # Read a tracked file without touching the user's working tree.
+    data=subprocess.run(['git','show','HEAD:'+path.as_posix()],cwd=REPO,
+                        stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    if data.returncode:
+        raise FileNotFoundError(f'{REPO/path} also missing from HEAD: {data.stderr.decode()}')
+    json.loads(data.stdout)
+    copy=out/'recovered'/path.name
+    copy.parent.mkdir(exist_ok=True)
+    copy.write_bytes(data.stdout)
+    print('Using Git copy:',copy,flush=True)
+    return copy
+
+
+def choose_run(args):
+    old=vars(args).copy()
+    resume=old.pop('resume')
+    if resume:
+        candidates=sorted(Path('output').glob('bimc_matching_*/args.json'),reverse=True) if resume=='latest' else [Path(resume)/'args.json']
+        for p in candidates:
+            if p.is_file() and json.loads(p.read_text())==old and not Path(str(p.parent)+'.zip').exists():
+                return p.parent
+        raise SystemExit('No unfinished matching run with these arguments. Omit --resume for a fresh run.')
+    root=Path('output')/datetime.now().strftime('bimc_matching_%Y%m%d_%H%M%S_%f')
+    root.mkdir(parents=True)
+    (root/'args.json').write_text(json.dumps(old,indent=2))
+    return root
+
+
+def complete(out,reps,sessions):
+    expected={'summary':4,'classes':4*reps*sessions[0],
+              'sessions':4*reps*(2+5*sessions[1])}
+    for name,count in expected.items():
+        p=out/(name+'.csv')
+        if not p.is_file():
+            return False
+        with p.open(encoding='utf8') as f:
+            rows=list(csv.DictReader(f))
+        if len(rows)!=count or any(None in r.values() for r in rows):
+            return False
+    return True
+
+
+def encode(dataset,args,out,prompts):
     import torch
     from main import setup_cfg, set_seed, set_gpu
     from datasets.data_manager import DatasetManager
@@ -54,7 +108,7 @@ def encode(dataset,args,out):
             pools.extend([z[y==c] for c in classes])
         t,_=model.inference_text_feature(names,dm.template,0)
         in_desc,in_labels,desc=model.inference_all_description_feature(class_names=names,
-            gpt_path=cfg.DATASET.GPT_PATH,cls_begin_index=0)
+            gpt_path=str(prompts),cls_begin_index=0)
         text=((1-opts.LAMBDA_T)*t.float()+opts.LAMBDA_T*desc.float()).cpu().numpy()
         q,y=zip(*images(dm.get_dataloader(dm.num_tasks-1,source='test',mode='test')))
     ids=in_labels.cpu().numpy()
@@ -200,18 +254,34 @@ if __name__=='__main__':
     ap.add_argument('--train_cfg',default='configs/trainers/bimc.yaml')
     ap.add_argument('--reps',type=int,default=10)
     ap.add_argument('--temp',type=float,default=.02)
+    ap.add_argument('--resume',help='latest or a previous run directory with matching options')
     args=ap.parse_args()
     if args.reps<1 or not np.isfinite(args.temp) or args.temp<=0:
         ap.error('positive reps and temperature required')
-    root=Path('output')/datetime.now().strftime('bimc_matching_%Y%m%d_%H%M%S_%f')
-    root.mkdir(parents=True)
-    (root/'args.json').write_text(json.dumps(vars(args),indent=2))
+    apath=Path(args.train_cfg).resolve()
+    if not apath.exists():
+        apath=REPO/args.train_cfg
+    os.chdir(REPO)
+    root=choose_run(args)
+    args.train_cfg=str(apath)
+    print('Run directory:',root,flush=True)
+    from main import setup_cfg
+    pending=[]
     for ds in datasets if args.dataset=='all' else [args.dataset]:
         out=root/ds
-        out.mkdir()
-        run(out,args,*encode(ds,args,out))
-    with zipfile.ZipFile(str(root)+'.zip','w',zipfile.ZIP_DEFLATED) as z:
+        cfg=setup_cfg('configs/datasets/'+ds+'.yaml',args.train_cfg).DATASET
+        n=cfg.NUM_CLASSES-cfg.NUM_INIT_CLS
+        if complete(out,args.reps,(n,n//cfg.NUM_INC_CLS)):
+            print('Already complete:',ds,flush=True)
+            continue
+        out.mkdir(exist_ok=True)
+        prompts=description_path(cfg.GPT_PATH,out)
+        pending.append((ds,out,prompts))
+    for ds,out,prompts in pending:
+        run(out,args,*encode(ds,args,out,prompts))
+    with zipfile.ZipFile(str(root)+'.partial','w',zipfile.ZIP_DEFLATED) as z:
         for p in root.rglob('*'):
             if p.is_file(): z.write(p,p.relative_to(root))
         z.write(__file__,Path(__file__).name)
+    os.replace(str(root)+'.partial',str(root)+'.zip')
     print('Results:',str(root)+'.zip')
